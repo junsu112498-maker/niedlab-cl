@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, screen, Tray, Menu, nativeImage, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, screen, Tray, Menu, nativeImage, dialog, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
@@ -356,6 +356,36 @@ ipcMain.handle('sticky:toggleCollapse', () => {
   return stickyCollapsed;
 });
 
+function showMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// 설치된 앱(exe)에서만: 처음 한 번 '윈도우 시작 시 자동 실행'을 켜 둠. 이후 트레이 메뉴에서 끄고 켤 수 있음.
+// 자동 실행으로 켜질 땐 창을 띄우지 않고 트레이로만 상주(--hidden).
+function setupAutoStart() {
+  try {
+    if (!app.isPackaged) return;
+    const flag = path.join(app.getPath('userData'), 'autostart-init');
+    if (!fs.existsSync(flag)) {
+      app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] });
+      fs.mkdirSync(path.dirname(flag), { recursive: true });
+      fs.writeFileSync(flag, '1');
+    }
+  } catch (e) {}
+}
+ipcMain.handle('notify:show', (_e, title, body) => {
+  try {
+    if (!Notification.isSupported()) return false;
+    const n = new Notification({ title: String(title || ''), body: String(body || ''), silent: false });
+    n.on('click', () => showMainWindow());
+    n.show();
+    return true;
+  } catch (e) { return false; }
+});
+
 function createTray() {
   if (tray) return;
   const iconPath = path.join(__dirname, 'tray-icon.png');
@@ -363,15 +393,17 @@ function createTray() {
   tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
   tray.setToolTip('PROJECT LOG');
 
-  const showWindow = () => {
-    if (!mainWindow || mainWindow.isDestroyed()) { createWindow(); return; }
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
-  };
+  const showWindow = showMainWindow;
 
   const contextMenu = Menu.buildFromTemplate([
     { label: '열기', click: showWindow },
+    {
+      label: 'Windows 시작 시 자동 실행',
+      type: 'checkbox',
+      checked: app.getLoginItemSettings().openAtLogin,
+      enabled: app.isPackaged,
+      click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] })
+    },
     { type: 'separator' },
     {
       label: '종료',
@@ -397,6 +429,7 @@ function createWindow() {
     minWidth: 980,
     minHeight: 640,
     backgroundColor: '#FFFFFF',
+    show: !process.argv.includes('--hidden'), // 윈도우 시작 시 자동 실행이면 트레이로만 시작
     frame: false,
     autoHideMenuBar: true,
     webPreferences: {
@@ -452,7 +485,15 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'));
 }
 
+// 한 번에 한 개만 실행 (윈도우 시작 시 자동 실행 + 수동 실행이 겹쳐도 창이 두 개 뜨지 않게)
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) { app.quit(); }
+else app.on('second-instance', () => showMainWindow());
+
 app.whenReady().then(() => {
+  if (!gotLock) return;
+  app.setAppUserModelId('com.js.projectlog'); // 윈도우 알림에 앱 이름이 제대로 뜨게 함
+  setupAutoStart();
   createWindow();
   setTimeout(checkForUpdate, 4000);
   setInterval(checkForUpdate, 6 * 60 * 60 * 1000);

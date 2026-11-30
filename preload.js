@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('api', {
   onDataChanged: (cb) => ipcRenderer.on('data:changed', () => cb()),
   onUpdateReady: (cb) => ipcRenderer.on('update:ready', () => cb()),
   relaunchApp: () => ipcRenderer.invoke('app:relaunch'),
+  notify: (title, body) => ipcRenderer.invoke('notify:show', title, body),
   pickExcel: () => ipcRenderer.invoke('excel:pick'),
   pickFolder: () => ipcRenderer.invoke('folder:pick'),
   openFolderPath: (folderPath) => ipcRenderer.invoke('folder:open', folderPath),
