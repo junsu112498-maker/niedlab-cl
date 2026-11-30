@@ -610,6 +610,17 @@
     #modal { width: 94vw !important; max-height: 90vh; overflow-y: auto; }
   }
 
+  /* ---------- 접속 상태 ---------- */
+  .pres-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #C8C8C8; margin-right: 6px; vertical-align: middle; flex-shrink: 0; }
+  .pres-dot.on { background: #2FA66A; }
+  .home-name-btn .pres-last { font-size: 11px; font-weight: 400; color: var(--gray-light); margin-left: 10px; letter-spacing: 0; }
+  #presence-wrap { position: relative; -webkit-app-region: no-drag; align-self: center; }
+  #presence-pop { display: none; position: absolute; right: 0; top: 36px; z-index: 300; background: var(--bg); border: 1px solid var(--ink); min-width: 230px; max-height: 60vh; overflow-y: auto; padding: 6px 0; }
+  #presence-pop.show { display: block; }
+  .pres-row { display: flex; align-items: center; padding: 6px 14px; font-size: 12.5px; }
+  .pres-row .pres-name { flex: 1; }
+  .pres-row .pres-last { font-size: 11px; color: var(--gray-light); margin-left: 12px; }
+
   /* ---------- 일정 담당자 ---------- */
   .asg-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; font-size: 12px; }
   .asg-label { color: var(--gray-light); margin-right: 2px; }
@@ -709,6 +720,7 @@
     <button class="btn ghost" id="btn-pin" title="항상 위">📌</button>
     <button class="btn ghost" id="btn-notify" title="새 일정/프로젝트 알림 켜기/끄기">🔔</button>
     <button class="btn ghost" id="btn-sticky" title="스티커 메모 열기/닫기">🗒️</button>
+    <span id="presence-wrap"><button class="btn ghost" id="btn-presence" title="지금 접속 중인 사람" style="display:none"></button><div id="presence-pop"></div></span>
     <span id="cloud-status" class="cloud-off" title=""></span>
     <button class="btn ghost" id="btn-user" title="사용자 전환"></button>
     <div class="win-controls-row app-win-controls">
@@ -1049,7 +1061,7 @@ function renderHome() {
 
   list.innerHTML = loginMembers.map(m => `
     <div class="home-name-row" data-id="${m.id}">
-      <button class="home-name-btn" data-act="login">${esc(m.name)}</button>
+      <button class="home-name-btn" data-act="login">${presDotHTML(m.name)}${esc(m.name)}<span class="pres-last" data-pres-last="${esc(m.name)}"></span></button>
       <div class="home-name-actions">
         <span data-act="edit" title="이름 수정">✎</span>
         <span data-act="del" title="삭제">×</span>
@@ -1088,6 +1100,7 @@ function renderHome() {
 }
 
 function showHome() {
+  window.syncPresence && window.syncPresence(true); // 로그인 화면에선 '접속 중' 아님
   $('#app').style.display = 'none';
   $('#home-screen').classList.add('show');
   renderHome();
@@ -1101,6 +1114,7 @@ function showApp() {
   statusFilter = null;
   view = 'dashboard';
   render();
+  window.syncPresence && window.syncPresence();
 }
 
 $('#home-add-name').onclick = async () => {
@@ -1123,7 +1137,7 @@ const dstr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'
 const todayStr = () => dstr(new Date());
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.3.2';
+const APP_VERSION = '1.3.3';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1282,6 +1296,7 @@ async function onCloudData(remote) {
   }
   if (wasReady) notifyNew(res.added); // 처음 접속할 때 받아오는 기존 데이터는 알리지 않음
   setCloudStatus(navigator.onLine === false ? 'offline' : 'online');
+  window.syncPresence();
 }
 // 스티커 메모 등 다른 창이 파일에 저장했을 때: 파일 내용을 받아서 서버에도 반영
 async function onLocalFileChanged() {
@@ -1292,6 +1307,68 @@ async function onLocalFileChanged() {
   }
   if (changed) { cloudPush(); deferWhileEditing(() => render()); }
 }
+/* ---------------- 접속 상태 (누가 지금 접속 중인지) ---------------- */
+let presOnline = new Set();   // 접속 중인 멤버 id
+let presLast = {};            // 멤버 id → 마지막 접속 시각(ms)
+const memberByName = (name) => data.members.find(m => m.name === name);
+const isOnlineName = (name) => { const m = memberByName(name); return !!m && presOnline.has(m.id); };
+function lastSeenText(ts) {
+  const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (sec < 60) return '방금 전';
+  if (sec < 3600) return Math.floor(sec / 60) + '분 전';
+  if (sec < 86400) return Math.floor(sec / 3600) + '시간 전';
+  return Math.floor(sec / 86400) + '일 전';
+}
+const presDotHTML = (name) => `<i class="pres-dot" data-pres="${esc(name)}"></i>`;
+function presStatusText(name) {
+  if (isOnlineName(name)) return '접속 중';
+  const m = memberByName(name);
+  const ts = m && presLast[m.id];
+  return ts ? '마지막 접속 ' + lastSeenText(ts) : '접속 기록 없음';
+}
+function renderPresencePop() {
+  const pop = document.getElementById('presence-pop');
+  if (!pop || !pop.classList.contains('show')) return;
+  const people = data.members.filter(m => m.loginable !== false)
+    .sort((a, b) => (presOnline.has(b.id) - presOnline.has(a.id)) || a.name.localeCompare(b.name, 'ko'));
+  pop.innerHTML = people.length ? people.map(m => `<div class="pres-row">${presDotHTML(m.name)}<span class="pres-name">${esc(m.name)}</span><span class="pres-last" data-pres-last="${esc(m.name)}"></span></div>`).join('') : '<div class="pres-row">등록된 사용자가 없어요</div>';
+}
+function updatePresenceDots() {
+  document.querySelectorAll('[data-pres]').forEach(el => el.classList.toggle('on', isOnlineName(el.dataset.pres)));
+  document.querySelectorAll('[data-pres-last]').forEach(el => { const t = presStatusText(el.dataset.presLast); if (el.textContent !== t) el.textContent = t; });
+  const chip = document.getElementById('btn-presence');
+  if (chip) {
+    const n = data.members.filter(m => m.loginable !== false && presOnline.has(m.id)).length;
+    const t = (window.cloud && !cloudDisabled) ? `<i class="pres-dot ${n ? 'on' : ''}"></i>접속 ${n}명` : '';
+    if (chip.dataset.t !== t) { chip.dataset.t = t; chip.innerHTML = t; }
+    chip.style.display = t ? '' : 'none';
+  }
+}
+window.onPresence = (v) => {
+  presOnline = new Set(Object.keys(v || {}).filter(id => v[id] && Object.keys(v[id]).length));
+  renderPresencePop(); updatePresenceDots();
+};
+window.onLastSeen = (v) => { presLast = v || {}; updatePresenceDots(); };
+window.syncPresence = (forceNone) => {
+  if (!window.cloud || !window.cloud.setUser || cloudDisabled) return;
+  const ok = !forceNone && data.currentUserId && data.members.some(m => m.id === data.currentUserId);
+  window.cloud.setUser(ok ? data.currentUserId : null);
+};
+(() => { // 화면이 다시 그려져도 점 상태가 자동으로 맞춰지게 함
+  let q = false;
+  const run = () => { q = false; updatePresenceDots(); };
+  const obs = new MutationObserver(() => { if (!q) { q = true; (window.requestAnimationFrame || setTimeout)(run); } });
+  const start = () => { obs.observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  setInterval(updatePresenceDots, 60000); // '3분 전' 같은 글자 갱신
+})();
+document.addEventListener('click', (e) => {
+  const pop = document.getElementById('presence-pop');
+  if (!pop) return;
+  if (e.target.closest && e.target.closest('#btn-presence')) { pop.classList.toggle('show'); renderPresencePop(); updatePresenceDots(); }
+  else if (pop.classList.contains('show') && !pop.contains(e.target)) pop.classList.remove('show');
+});
+
 window.onCloudData = onCloudData;
 window.cloudStatus = (online) => { if (!cloudDisabled) setCloudStatus(online ? (cloudReady ? 'online' : 'connecting') : (cloudReady ? 'offline' : 'connecting')); };
 let cloudErrMsg = '';
@@ -1345,7 +1422,7 @@ function asgPickerHTML(cls, selected) {
   for (const n of (selected || [])) if (!ordered.includes(n)) ordered.push(n); // 삭제된 이름이 이미 지정돼 있으면 보존
   if (!ordered.length) return '';
   return `<div class="asg-pick ${cls}"><span class="asg-label">담당자</span>${ordered.map(n =>
-    `<label class="asg-chip"><input type="checkbox" value="${esc(n)}" ${(selected || []).includes(n) ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div>`;
+    `<label class="asg-chip"><input type="checkbox" value="${esc(n)}" ${(selected || []).includes(n) ? 'checked' : ''}><span>${presDotHTML(n)}${esc(n)}</span></label>`).join('')}</div>`;
 }
 const readAsg = (pick) => pick ? [...pick.querySelectorAll('input:checked')].map(i => i.value) : [];
 
@@ -1362,7 +1439,7 @@ function calFilterTabsHTML() {
     .concat(loginMembers.map(m => ({ name: m.name, label: m.name })));
   const cur = projFilter || '__ALL__';
   return `<div class="cal-filter-tabs">${tabs.map(t =>
-    `<button class="cal-tab ${t.name === cur ? 'on' : ''}" data-name="${esc(t.name)}">${esc(t.label)}</button>`
+    `<button class="cal-tab ${t.name === cur ? 'on' : ''}" data-name="${esc(t.name)}">${t.name === '__ALL__' ? '' : presDotHTML(t.name)}${esc(t.label)}</button>`
   ).join('')}</div>`;
 }
 function bindCalFilterTabs() {
@@ -3305,6 +3382,36 @@ const firebaseConfig = {
   messagingSenderId: "289434080729",
   appId: "1:289434080729:web:8993be2459f5c2687eb5c8"
 };
+/*PRES-BEGIN*/
+// 접속 상태: presence/<멤버id>/<연결id> = true 를 만들고, 연결이 끊기면 서버가 자동으로 지움(onDisconnect).
+// 마지막 접속 시각은 lastSeen/<멤버id> 에 서버 시간으로 기록. 한 사람이 여러 기기로 접속해도 연결 하나라도 있으면 접속 중.
+function setupPresence(db, F, win) {
+  let myId = null, conRef = null, connected = false, chain = Promise.resolve();
+  const unreg = async () => { if (conRef) { const r = conRef; conRef = null; try { await F.remove(r); } catch (e) {} } };
+  const doReg = async () => {
+    await unreg();
+    if (!connected || !myId) return;
+    const r = F.push(F.ref(db, 'presence/' + myId));
+    conRef = r;
+    await F.onDisconnect(r).remove();
+    await F.onDisconnect(F.ref(db, 'lastSeen/' + myId)).set(F.serverTimestamp());
+    await F.set(r, true);
+  };
+  const reg = () => (chain = chain.then(doReg).catch(() => {}));
+  F.onValue(F.ref(db, '.info/connected'), (s) => { connected = !!s.val(); if (connected) reg(); });
+  F.onValue(F.ref(db, 'presence'), (s) => win.onPresence && win.onPresence(s.val() || {}));
+  F.onValue(F.ref(db, 'lastSeen'), (s) => win.onLastSeen && win.onLastSeen(s.val() || {}));
+  return {
+    setUser: (id) => {
+      id = id || null;
+      if (id === myId && (conRef || !connected)) return chain;
+      const prev = myId; myId = id;
+      if (prev && prev !== id) chain = chain.then(() => F.set(F.ref(db, 'lastSeen/' + prev), F.serverTimestamp())).catch(() => {});
+      return reg();
+    }
+  };
+}
+/*PRES-END*/
 (async () => {
   await window.appReady;
   try {
@@ -3313,7 +3420,10 @@ const firebaseConfig = {
     const { getDatabase, ref, onValue, update } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
     const db = getDatabase(initializeApp(firebaseConfig));
     const root = ref(db, 'projectlog');
+    const { onDisconnect, set, remove, push, serverTimestamp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
     window.cloud = { update: (u) => update(root, u) };
+    window.cloud.setUser = setupPresence(db, { ref, onValue, onDisconnect, set, remove, push, serverTimestamp }, window).setUser;
+    window.syncPresence && window.syncPresence();
     onValue(ref(db, '.info/connected'), (s) => window.cloudStatus(!!s.val()));
     let got = false;
     setTimeout(() => { if (!got) window.cloudFailed('12초 안에 서버 응답이 없어요 (인터넷/방화벽 또는 데이터베이스 주소 확인)'); }, 12000);
