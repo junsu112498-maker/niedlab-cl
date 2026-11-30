@@ -767,6 +767,116 @@
     html.web .sch-item { gap: 8px; }
   }
 
+
+  /* ================= 일정 몰림 경고 ================= */
+  .load-warn { display: none; margin: 8px 0 2px; padding: 9px 12px; border-radius: 8px; background: #FFF4E5; color: #B45309; font-size: 12px; line-height: 1.6; }
+  .load-warn.show { display: block; }
+  .load-warn b { font-weight: 800; }
+  html[data-theme="dark"] .load-warn { background: #3A2C14; color: #F5B461; }
+
+  /* ================= 프로젝트 전체 타임라인 ================= */
+  #main-scroll.gt-wide .main-inner { max-width: none; }
+  .gt-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .cal-seg { margin-right: 4px; flex-shrink: 0; }
+  .cal-seg button { padding: 6px 14px; }
+  .gt-bar .spacer { flex: 1; }
+  .gt-nav button { border: 1px solid var(--line); border-radius: 8px; height: 30px; padding: 0 12px; font-weight: 700; }
+  .gt-nav button:hover { border-color: var(--ink); }
+  .gt-chk { font-size: 12px; color: var(--ink-soft); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .gt-chk input { width: 14px; height: 14px; padding: 0; }
+  .gt-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11px; color: var(--gray); margin-bottom: 10px; align-items: center; }
+  .gt-legend i { display: inline-block; vertical-align: middle; margin-right: 5px; }
+  .gt-wrap { --gt-name: 190px; border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 230px); background: var(--bg); }
+  .gt-inner { position: relative; min-width: 100%; }
+  .gt-head { display: flex; position: sticky; top: 0; z-index: 6; background: var(--bg); border-bottom: 1px solid var(--line-strong); }
+  .gt-corner, .gt-name { width: var(--gt-name); flex: 0 0 var(--gt-name); position: sticky; left: 0; z-index: 5; background: var(--bg); border-right: 1px solid var(--line); }
+  .gt-corner { z-index: 7; padding: 10px 12px; font-size: 11px; font-weight: 800; color: var(--gray); letter-spacing: .08em; }
+  .gt-months { position: relative; }
+  .gt-hcols { flex: 0 0 auto; }
+  .gt-month { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line-strong); padding: 0; font-size: 13px; font-weight: 800; color: var(--ink-soft); white-space: nowrap; }
+  .gt-month span { position: sticky; left: calc(var(--gt-name) + 10px); display: inline-block; padding: 7px 0; }
+  .gt-weeks { position: relative; border-top: 1px solid var(--line); }
+  .gt-week { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line2); font-size: 11px; font-weight: 700; color: var(--gray); text-align: center; line-height: 26px; white-space: nowrap; overflow: hidden; }
+  .gt-week.now { color: var(--blue); background: var(--cell-today); }
+  .gt-gridline.mo { border-left: 1px solid var(--line); }
+  .gt-gridline.mo.strong { border-left-color: var(--line-strong); opacity: .55; }
+  .gt-gridline.wk { border-left: 1px dashed var(--line); }
+  .gt-todaycol { position: absolute; top: 0; bottom: 0; background: var(--cell-today); opacity: .7; }
+  .gt-month.thisM { color: var(--blue); }
+  .gt-row { display: flex; }
+  .gt-row > .gt-name, .gt-row > .gt-track { border-bottom: 1px solid var(--line2); }
+  .gt-row:hover .gt-name, .gt-row:hover .gt-track { background: var(--soft); }
+  .gt-name { padding: 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; justify-content: center; }
+  .gt-name .nm { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .gt-name .nm span.t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gt-name .nm .dot { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+  .gt-name .sub { font-size: 10px; color: var(--gray); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gt-name.hold .nm { opacity: .6; }
+  .gt-track { position: relative; flex: 0 0 auto; }
+  .gt-period { position: absolute; top: 6px; bottom: 6px; border-radius: 6px; border: 1px dashed; box-sizing: border-box; pointer-events: none; }
+  .gt-period.cl { border-left: none; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .gt-period.cr { border-right: none; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .gt-ev { position: absolute; height: 18px; border-radius: 5px; color: #fff; font-size: 11px; font-weight: 700; padding: 0 7px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; box-sizing: border-box; }
+  .gt-ev:hover { filter: brightness(.92); }
+  .gt-ev.done { opacity: .45; text-decoration: line-through; }
+  .gt-ev.late { box-shadow: 0 0 0 2px var(--red); }
+  .gt-ev.cl { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .gt-ev.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .gt-dot { position: absolute; width: 9px; height: 9px; transform: rotate(45deg); cursor: pointer; border-radius: 2px; }
+  .gt-dot.done { opacity: .35; }
+  .gt-overlay { position: absolute; top: 34px; bottom: 0; left: var(--gt-name); pointer-events: none; z-index: 2; }
+  .gt-gridline { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--line2); }
+  .gt-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); opacity: .85; }
+  .gt-today::before { content: '오늘'; position: absolute; top: -17px; left: -13px; font-size: 10px; font-weight: 800; color: #fff; background: var(--red); border-radius: 999px; padding: 1px 6px; }
+  .gt-empty { padding: 40px 0; text-align: center; color: var(--gray-light); font-size: 13px; }
+  @media (max-width: 760px) { .gt-wrap { --gt-name: 118px; max-height: none; } .gt-name .sub { display: none; } }
+
+
+  /* ================= 프로젝트 단계 ================= */
+  .ph-meta .ms-start { display: inline-flex; align-items: center; gap: 8px; }
+  .ph-meta .ms-start label { font-size: 12px; color: var(--gray); font-weight: 700; }
+  .ph-ms { margin: 10px 0 14px; }
+  .ms-chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .ms-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; background: var(--bg); }
+  .ms-chip .ms-check { cursor: pointer; font-size: 14px; line-height: 1; color: var(--gray); }
+  .ms-chip .ms-name { font-weight: 800; cursor: pointer; }
+  .ms-chip .ms-date { font-family: var(--mono); font-size: 11px; color: var(--ink-soft); cursor: pointer; }
+  .ms-chip .ms-dd { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--gray); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; }
+  .ms-chip .ms-dd.late { color: #fff; background: var(--red); border-color: var(--red); }
+  .ms-chip .ms-x { color: var(--gray-light); cursor: pointer; font-size: 14px; line-height: 1; }
+  .ms-chip .ms-x:hover { color: var(--red); }
+  .ms-chip:hover { border-color: var(--ink); }
+  .ms-chip.done { opacity: .55; } .ms-chip.done .ms-name { text-decoration: line-through; }
+  .ms-chip.late { border-color: var(--red); }
+  .ms-chip.legacy { border-style: dashed; color: var(--gray); }
+  .ms-add { border: 1px dashed var(--gray-light); border-radius: 999px; padding: 6px 12px; font-size: 12px; color: var(--gray); }
+  .ms-add:hover { border-color: var(--ink); color: var(--ink); }
+  .ms-hint { font-size: 11px; color: var(--gray-light); margin-top: 8px; }
+  .ms-editor { margin-top: 10px; padding: 12px; background: var(--soft); border-radius: 12px; }
+  .ms-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .ms-q { font-size: 12px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); color: var(--ink-soft); }
+  .ms-q:hover { border-color: var(--ink); color: var(--ink); } .ms-q.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .ms-editrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ms-editrow input#ms-name { flex: 1; min-width: 180px; }
+  .ms-editrow input[type="date"] { width: 150px; font-family: var(--mono); font-size: 12px; }
+  #m-ms-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .m-ms-row { display: flex; gap: 6px; align-items: center; }
+  .m-ms-row .m-ms-name { flex: 1; min-width: 0; }
+  .m-ms-row input[type="date"] { width: 138px; font-family: var(--mono); font-size: 12px; flex-shrink: 0; }
+  .m-ms-done { font-size: 11px; color: var(--gray); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+  .m-ms-done input { width: 13px; height: 13px; padding: 0; }
+  .m-ms-x { color: var(--gray-light); font-size: 18px; width: 26px; flex-shrink: 0; } .m-ms-x:hover { color: var(--red); }
+  .m-ms-row.legacy { opacity: .75; } .m-ms-lg { flex: 1; font-size: 12px; color: var(--gray); }
+  #m-ms-quick { margin-bottom: 4px; }
+  .cal-ev.ms { border-left-width: 4px; }
+  .cal-ev.ms .ev-label { font-weight: 800; }
+  .gt-msline { position: absolute; top: 6px; bottom: 6px; width: 2px; pointer-events: none; z-index: 1; }
+  .gt-flag { position: absolute; z-index: 3; display: flex; align-items: center; gap: 3px; height: 20px; cursor: pointer; white-space: nowrap; font-size: 11px; font-weight: 800; }
+  .gt-flag i { font-style: normal; font-size: 15px; line-height: 1; }
+  .gt-flag span { color: var(--ink); background: var(--bg); border-radius: 4px; padding: 0 4px; box-shadow: 0 0 0 1px var(--line); }
+  .gt-flag.done { opacity: .5; } .gt-flag.late span { color: var(--red); }
+  @media (max-width: 760px) { html.web .m-ms-row { flex-wrap: wrap; } html.web .m-ms-row .m-ms-name { flex: 1 1 100%; } }
+
   /* ---------- 웹(폰) 버전 ---------- */
   .web .app-win-controls, .web .win-controls-row, .web #btn-pin, .web #btn-sticky, .web #btn-folder, .web #btn-import { display: none !important; }
   .web #topbar { -webkit-app-region: no-drag; }
@@ -987,11 +1097,12 @@
       <option value="보류">보류</option>
       <option value="완료">완료</option>
     </select>
-    <div class="date-2">
-      <div style="flex:1"><label>시작일</label><input type="date" id="m-start"></div>
-      <div style="flex:1"><label>마감일</label><input type="date" id="m-end"></div>
-    </div>
-    <div class="m-note">시작일~마감일을 넣으면 캘린더에 프로젝트 기간 막대가 표시됩니다</div>
+    <label>시작일</label>
+    <input type="date" id="m-start">
+    <label>단계 (송부 · 납품 등)</label>
+    <div id="m-ms-list"></div>
+    <div class="ms-quick" id="m-ms-quick"></div>
+    <div class="m-note">단계 날짜는 캘린더와 타임라인에 자동으로 표시됩니다 · 건설사마다 순서가 달라도 자유롭게 추가·삭제하세요</div>
     <label>메인폴더</label>
     <div class="folder-row">
       <input id="m-mainfolder" placeholder="예) C:\Users\pc\Documents\카카오톡 받은 파일">
@@ -1114,6 +1225,8 @@ let wlYM = null; /* 업무일지 달력 연/월 */
 let wlSelectedDate = null; /* 업무일지에서 열어놓은 날짜 (YYYY-MM-DD) */
 let wlEditingId = null; /* 인라인 수정 중인 업무일지 id */
 let otherNamesOpen = false; /* 홈화면의 '담당자 전용 이름(로그인목록 제외)' 섹션 펼침 여부 */
+let msEditing = null; /* 단계 인라인 폼: null | 'new' | 단계 id */
+let msDraftName = '';
 let addingAssignee = false; /* 담당자 추가/수정 인라인 폼 표시 여부 */
 let editingAssigneeIndex = null; /* 인라인 수정 중인 담당자 index */
 let lastProjectId = null;
@@ -1327,7 +1440,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.4.3';
+const APP_VERSION = '1.6.0';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1616,6 +1729,71 @@ function asgPickerHTML(cls, selected) {
 }
 const readAsg = (pick) => pick ? [...pick.querySelectorAll('input:checked')].map(i => i.value) : [];
 
+
+/* ---------------- 일정 몰림 경고 ---------------- */
+const LOAD_DAY = 3;    // 같은 날 마감이 이 건수 이상이면 경고
+const LOAD_WEEK = 6;   // 같은 주(일~토) 마감이 이 건수 이상이면 경고
+const _dayNum = (str) => { const [y, m, d] = str.split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); };
+const _wkStartNum = (str) => { const n = _dayNum(str); return n - ((n + 4) % 7); }; // 1970-01-01=목 → 일요일 시작 주
+function loadWarnings(date, end, names, excludeId) {
+  if (!date || !names.length) return [];
+  const due = (end && end > date) ? end : date;
+  const wk = _wkStartNum(due);
+  const out = [];
+  for (const name of names) {
+    const mine = data.schedules.filter(x => x.id !== excludeId && !x.done && asgOf(x).includes(name));
+    const sameDay = mine.filter(x => (x.endDate || x.date) === due);
+    const sameWeek = mine.filter(x => { const dd = x.endDate || x.date; return dd && _wkStartNum(dd) === wk; });
+    const dn = new Date(due + 'T00:00:00');
+    const label = `${dn.getMonth() + 1}/${dn.getDate()}(${'일월화수목금토'[dn.getDay()]})`;
+    if (sameDay.length + 1 >= LOAD_DAY) out.push({ name, text: `${label} 마감이 <b>${sameDay.length + 1}건째</b>예요`, titles: sameDay.map(x => x.title) });
+    else if (sameWeek.length + 1 >= LOAD_WEEK) {
+      const w0 = new Date((wk) * 86400000), w1 = new Date((wk + 6) * 86400000);
+      out.push({ name, text: `이번 주(${w0.getUTCMonth() + 1}/${w0.getUTCDate()}~${w1.getUTCMonth() + 1}/${w1.getUTCDate()}) 마감이 <b>${sameWeek.length + 1}건째</b>예요`, titles: sameWeek.map(x => x.title) });
+    }
+  }
+  return out;
+}
+function bindLoadWarn(root, dateSel, endSel, pickSel, warnEl, excludeId) {
+  const upd = () => {
+    const date = root.querySelector(dateSel)?.value, end = root.querySelector(endSel)?.value;
+    const names = readAsg(root.querySelector(pickSel));
+    const w = loadWarnings(date, end, names, excludeId);
+    if (!w.length) { warnEl.classList.remove('show'); warnEl.innerHTML = ''; return; }
+    warnEl.innerHTML = w.map(x => `⚠ <b>${esc(x.name)}</b> — ${x.text}${x.titles.length ? ` <span style="opacity:.8">(${x.titles.slice(0, 3).map(esc).join(', ')}${x.titles.length > 3 ? ' 외' : ''})</span>` : ''}`).join('<br>');
+    warnEl.classList.add('show');
+  };
+  [dateSel, endSel].forEach(sel => { const el = root.querySelector(sel); if (el) { el.addEventListener('change', upd); el.addEventListener('input', upd); } });
+  root.querySelectorAll(pickSel + ' input').forEach(i => i.addEventListener('change', upd));
+  upd();
+}
+
+/* ---------------- 프로젝트 단계 (1차 송부 / 2차 송부 / 납품 …) ---------------- */
+const MS_PRESETS = ['1차 송부', '2차 송부', '납품', '리비전', '현장지원'];
+function msOf(p) {
+  return (Array.isArray(p.milestones) ? p.milestones : []).filter(m => m && m.date)
+    .slice().sort((a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name), 'ko'));
+}
+function projEnd(p) { let e = p.endDate || ''; for (const m of msOf(p)) if (m.date > e) e = m.date; return e; }           // 종료일(기존) + 단계 중 가장 늦은 날
+function projNextMs(p) { return msOf(p).find(m => !m.done) || null; }                                                    // 아직 안 끝난 가장 이른 단계
+function msPseudo(projects) {                                                                                             // 캘린더/홈에서 일정처럼 다루기 위한 가짜 일정
+  const out = [];
+  for (const p of projects) for (const m of msOf(p))
+    out.push({ id: 'ms:' + p.id + ':' + m.id, projectId: p.id, date: m.date, title: m.name, done: !!m.done, _ms: true, _proj: p.name, assignees: (p.assignees || []).map(a => a.name) });
+  return out;
+}
+function calEvHTML(s, projMap, today) {
+  const p = projMap[s.projectId];
+  const late = !s.done && s.date < today;
+  const pc = projColor(s.projectId);
+  if (s._ms) {
+    return `<div class="cal-ev ms ${s.done ? 'done' : ''} ${late ? 'late' : ''}" style="--c:${pc};--bg-c:${hexA(pc, 0.22)}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${s.done ? ' (완료)' : ''}">
+      <span class="ev-label">🚩 ${esc(s.title)}</span><span class="ev-av">${esc(p?.name || '')}</span></div>`;
+  }
+  return `<div class="cal-ev ${s.done ? 'done' : ''} ${late ? 'late' : ''}" style="--c:${pc};--bg-c:${hexA(pc, 0.14)}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}">
+    <span class="ev-label">${esc(s.title)}</span>${asgOf(s).length ? `<span class="ev-av">${esc(initials(asgOf(s)[0]))}${asgOf(s).length > 1 ? '+' + (asgOf(s).length - 1) : ''}</span>` : ''}</div>`;
+}
+
 function renderFilterSelect() {
   const el = $('#proj-filter');
   el.innerHTML = `<option value="__ALL__">전체</option>` +
@@ -1668,7 +1846,7 @@ function renderSidebar() {
     }
     for (const p of items) {
       const sub = [p.company, p.scale].filter(Boolean).join(' · ');
-      const nx = (() => { let best = null; for (const x of data.schedules) { if (x.projectId !== p.id || x.done) continue; const d = x.endDate || x.date; if (d && (!best || d < best)) best = d; } return best; })();
+      const nx = (() => { let best = null; for (const x of data.schedules) { if (x.projectId !== p.id || x.done) continue; const d = x.endDate || x.date; if (d && (!best || d < best)) best = d; } const nm = projNextMs(p); if (nm && (!best || nm.date < best)) best = nm.date; return best; })();
       const ddHtml = (nx && p.status !== '완료') ? (() => { const t = todayStr(); const cls = nx < t ? 'late' : (nx <= (()=>{const d=new Date(t+'T00:00:00');d.setDate(d.getDate()+3);return dstr(d);})() ? 'soon' : ''); return `<span class="p-dday ${cls}">${ddayLabel(nx)}</span>`; })() : '';
       html += `
         <div class="proj-item ${sel === p.id && view === 'project' ? 'sel' : ''} ${p.status === '완료' ? 'status-done' : ''}" data-id="${p.id}">
@@ -1741,8 +1919,13 @@ function collectUpcomingSchedules(onlyMine, limit) {
     if (onlyMine && !isMineSchedule(s, me)) return false; // '내 일정' = 내가 작성했거나 내가 담당자로 지정된 일정
     const dueDate = s.endDate || s.date;
     return !!dueDate; // 완료 안 된 일정은 지난 것도 포함(지연 표시 위해)
-  }).map(s => ({ s, p: projMap[s.projectId], due: s.endDate || s.date }))
-    .sort((a, b) => a.due.localeCompare(b.due));
+  }).map(s => ({ s, p: projMap[s.projectId], due: s.endDate || s.date }));
+  for (const ms of msPseudo(data.projects.filter(p => p.status !== '완료'))) {   // 단계(송부/납품)도 일정처럼
+    if (ms.done) continue;
+    if (onlyMine && !isMineSchedule(ms, me)) continue;
+    list.push({ s: ms, p: projMap[ms.projectId], due: ms.date });
+  }
+  list.sort((a, b) => a.due.localeCompare(b.due));
   return limit === Infinity ? list : list.slice(0, limit);
 }
 
@@ -1753,7 +1936,7 @@ function scheduleListHTML(items) {
     return `<div class="dash-sched-item ${overdue ? 'overdue' : ''}" data-pid="${p.id}">
       <span class="dash-dday ${overdue ? 'overdue' : ''}">${ddayLabel(due)}</span>
       <div class="dash-sched-body">
-        <div class="dash-sched-title">${esc(s.title)}${s.isPersonal ? ` <span class="personal-badge">개인</span>` : ''}</div>
+        <div class="dash-sched-title">${s._ms ? '🚩 ' : ''}${esc(s.title)}${s.isPersonal ? ` <span class="personal-badge">개인</span>` : ''}</div>
         <div class="dash-sched-sub">${esc(p.name)} · ${fmtDate(s.date)}${isRange(s) ? ' — ' + fmtDate(s.endDate) : ''}${s.author ? ' · ' + esc(s.author) : ''}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}</div>
       </div>
     </div>`;
@@ -1766,7 +1949,7 @@ function collectProjectCards(onlyMine, limit) {
   const list = data.projects
     .filter(p => p.status !== '완료')
     .filter(p => !onlyMine || (p.assignees || []).some(a => a.name === me)) // '내 프로젝트' = 내가 담당자로 등록된 프로젝트
-    .sort((a, b) => (a.endDate || '9999-99-99').localeCompare(b.endDate || '9999-99-99'));
+    .sort((a, b) => (projEnd(a) || '9999-99-99').localeCompare(projEnd(b) || '9999-99-99'));
   return limit === Infinity ? list : list.slice(0, limit);
 }
 
@@ -1774,7 +1957,7 @@ function projectCardsHTML(list) {
   if (!list.length) return `<div class="dash-empty">표시할 프로젝트가 없습니다.</div>`;
   return list.map(p => {
     const assignees = (p.assignees || []).map(a => a.name).join(', ');
-    const ddayHtml = p.endDate ? `<span class="dash-dday ${p.endDate < todayStr() ? 'overdue' : ''}">${ddayLabel(p.endDate)}</span>` : '';
+    const ddayHtml = projEnd(p) ? `<span class="dash-dday ${projEnd(p) < todayStr() ? 'overdue' : ''}">${ddayLabel(projEnd(p))}</span>` : '';
     return `<div class="dash-card" data-pid="${p.id}">
       <div class="dash-card-top">
         <span class="dot" style="background:${p.color}"></span>
@@ -1798,7 +1981,7 @@ function d2Row({ s, p, due }) {
   const late = due < todayStr();
   return `<div class="d2-row ${late ? 'late' : ''}" data-pid="${p.id}">
     <span class="d2-bar" style="background:${late ? 'var(--red)' : p.color}"></span>
-    <div class="d2-main"><div class="d2-title">${esc(s.title)}${s.isPersonal ? ' <span class="personal-badge">개인</span>' : ''}</div>
+    <div class="d2-main"><div class="d2-title">${s._ms ? '🚩 ' : ''}${esc(s.title)}${s.isPersonal ? ' <span class="personal-badge">개인</span>' : ''}</div>
     <div class="d2-sub">${esc(p.name)} · ${fmtDate(s.date)}${isRange(s) ? ' — ' + fmtDate(s.endDate) : ''}</div></div>
     ${avatarsHTML(s)}<span class="dash-dday ${late ? 'overdue' : ''}">${ddayLabel(due)}</span></div>`;
 }
@@ -1836,10 +2019,11 @@ function renderDashboard() {
     const nx = nextOf(p.id);
     return `<div class="d2-card" data-pid="${p.id}">
       <div class="top"><span class="dot" style="background:${p.color};width:10px;height:10px;border-radius:3px"></span><span class="nm">${esc(p.name)}</span>
-        ${p.endDate ? `<span class="dash-dday ${p.endDate < today ? 'overdue' : ''}">${ddayLabel(p.endDate)}</span>` : ''}</div>
+        ${projEnd(p) ? `<span class="dash-dday ${projEnd(p) < today ? 'overdue' : ''}">${ddayLabel(projEnd(p))}</span>` : ''}</div>
       <div class="sub">${esc([p.company, p.scale, (p.assignees || []).map(a => a.name).join(', ')].filter(Boolean).join(' · ') || ' ')}</div>
       ${progressBarHTML(p.id, true)}
-      ${nx ? `<div class="next"><b>다음</b> ${esc(nx.s.title)} · ${ddayLabel(nx.due)}</div>` : ''}
+      ${(() => { const nm = projNextMs(p); return nm ? `<div class="next"><b>🚩 다음 단계</b> ${esc(nm.name)} · ${fmtShort(nm.date)} · ${ddayLabel(nm.date)}</div>` : ''; })()}
+      ${nx && !nx.s._ms ? `<div class="next"><b>다음 일정</b> ${esc(nx.s.title)} · ${ddayLabel(nx.due)}</div>` : ''}
     </div>`;
   }).join('') : `<div class="d2-empty">표시할 프로젝트가 없어요</div>`;
   const projMore = '';
@@ -1930,6 +2114,82 @@ function openCalMoreOverflow(items) {
   });
 }
 
+
+function msSectionHTML(p) {
+  const today = todayStr();
+  const list = msOf(p);
+  const chips = list.map(m => {
+    const late = !m.done && m.date < today;
+    const d = new Date(m.date + 'T00:00:00');
+    return `<span class="ms-chip ${m.done ? 'done' : ''} ${late ? 'late' : ''}" data-id="${m.id}">
+      <span class="ms-check" data-act="ms-toggle" title="${m.done ? '완료 해제' : '완료 처리'}">${m.done ? '☑' : '☐'}</span>
+      <span class="ms-name" data-act="ms-edit">🚩 ${esc(m.name)}</span>
+      <span class="ms-date" data-act="ms-edit">${d.getMonth() + 1}/${d.getDate()}(${'일월화수목금토'[d.getDay()]})</span>
+      ${m.done ? '' : `<span class="ms-dd ${late ? 'late' : ''}">${ddayLabel(m.date)}</span>`}
+      <span class="ms-x" data-act="ms-del" title="삭제">×</span></span>`;
+  }).join('');
+  const legacy = p.endDate ? `<span class="ms-chip legacy" title="예전 방식으로 입력된 종료일이에요. 필요하면 지우고 단계로 다시 등록하세요.">
+      <span class="ms-name">종료일</span><span class="ms-date">${fmtDate(p.endDate)}</span><span class="ms-x" data-act="ms-del-legacy" title="종료일 지우기">×</span></span>` : '';
+  let editor = '';
+  if (msEditing) {
+    const cur = msEditing === 'new' ? null : (p.milestones || []).find(m => m.id === msEditing);
+    const base = (list.length ? list[list.length - 1].date : (p.startDate || todayStr()));
+    const dd = new Date(base + 'T00:00:00'); if (!cur) dd.setDate(dd.getDate() + 7);
+    const nameVal = cur ? cur.name : msDraftName;
+    const dateVal = cur ? cur.date : dstr(dd);
+    editor = `<div class="ms-editor">
+      <div class="ms-quick">${MS_PRESETS.map(n => `<button type="button" class="ms-q ${nameVal === n ? 'on' : ''}" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+      <div class="ms-editrow">
+        <input id="ms-name" placeholder="단계 이름 (위에서 고르거나 직접 입력)" value="${esc(nameVal)}">
+        <input type="date" id="ms-date" value="${dateVal}">
+        <button class="btn primary" id="ms-save">${cur ? '저장' : '추가'}</button>
+        <button class="btn ghost" id="ms-cancel">취소</button>
+      </div></div>`;
+  }
+  return `<div class="ph-ms"><div class="ms-chips">${chips}${legacy}${msEditing ? '' : `<button class="ms-add" id="ms-add">+ 단계 추가</button>`}</div>
+    ${!list.length && !p.endDate && !msEditing ? `<div class="ms-hint">송부 · 납품 같은 단계를 날짜와 함께 등록하면 캘린더와 타임라인에 자동으로 표시돼요.</div>` : ''}${editor}</div>`;
+}
+function bindMsSection(p0) {
+  const pid = p0.id; const live = () => data.projects.find(x => x.id === pid) || p0;
+  let p = p0;
+  const wrap = document.querySelector('.ph-ms'); if (!wrap) return;
+  const addBtn = $('#ms-add'); if (addBtn) addBtn.onclick = () => { msEditing = 'new'; msDraftName = ''; render(); setTimeout(() => $('#ms-name')?.focus(), 30); };
+  wrap.querySelectorAll('[data-act]').forEach(el => {
+    el.onclick = async (e) => {
+      p = live();
+      const chip = el.closest('.ms-chip'); const id = chip && chip.dataset.id; const act = el.dataset.act;
+      if (act === 'ms-toggle') { const m = (p.milestones || []).find(x => x.id === id); if (m) { m.done = !m.done; if (!m.done) delete m.done; persist(); render(); } }
+      else if (act === 'ms-edit') { msEditing = id; render(); setTimeout(() => $('#ms-name')?.focus(), 30); }
+      else if (act === 'ms-del') {
+        const m = (p.milestones || []).find(x => x.id === id);
+        if (!m || !(await showConfirm(`단계 "${m.name}" (${fmtDate(m.date)})을 삭제할까요?`))) return;
+        p.milestones = p.milestones.filter(x => x.id !== id); if (!p.milestones.length) delete p.milestones;
+        persist(); render();
+      } else if (act === 'ms-del-legacy') {
+        if (!(await showConfirm('예전 방식의 종료일을 지울까요? (단계로 다시 등록할 수 있어요)'))) return;
+        p.endDate = ''; persist(); render();
+      }
+    };
+  });
+  wrap.querySelectorAll('.ms-q').forEach(b => { b.onclick = () => { $('#ms-name').value = b.dataset.n; msDraftName = b.dataset.n; wrap.querySelectorAll('.ms-q').forEach(x => x.classList.toggle('on', x === b)); $('#ms-date').focus(); }; });
+  if ($('#ms-cancel')) $('#ms-cancel').onclick = () => { msEditing = null; render(); };
+  if ($('#ms-save')) {
+    const save = async () => {
+      p = live();
+      const name = $('#ms-name').value.trim(), date = $('#ms-date').value;
+      if (!name) { $('#ms-name').focus(); return; }
+      if (!date) { await showAlert('날짜를 입력하세요.'); return; }
+      if (!Array.isArray(p.milestones)) p.milestones = [];
+      if (msEditing === 'new') p.milestones.push({ id: uid(), name, date });
+      else { const m = p.milestones.find(x => x.id === msEditing); if (m) { m.name = name; m.date = date; } }
+      msEditing = null; persist(); render();
+    };
+    $('#ms-save').onclick = save;
+    $('#ms-name').onkeydown = (e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') { msEditing = null; render(); } };
+    $('#ms-name').oninput = (e) => { msDraftName = e.target.value; };
+  }
+}
+
 function renderProject() {
   const p = data.projects.find(x => x.id === sel);
   if (!p) {
@@ -1939,7 +2199,7 @@ function renderProject() {
   const schedules = data.schedules.filter(s => s.projectId === p.id).sort((a, b) => a.date.localeCompare(b.date));
   const memos = data.memos.filter(m => m.projectId === p.id && (!m.isPersonal || m.author === currentUserName())).sort((a, b) => b.createdAt - a.createdAt);
   const info = [p.company, p.scale].filter(Boolean);
-  if (lastProjectId !== p.id) { addingAssignee = false; editingAssigneeIndex = null; statusPopOpen = false; editingScheduleId = null; editingMemoId = null; bulkMode = false; bulkSelected = new Set(); lastProjectId = p.id; }
+  if (lastProjectId !== p.id) { msEditing = null; addingAssignee = false; editingAssigneeIndex = null; statusPopOpen = false; editingScheduleId = null; editingMemoId = null; bulkMode = false; bulkSelected = new Set(); lastProjectId = p.id; }
   const assignees = p.assignees || [];
 
   let html = `
@@ -1958,8 +2218,9 @@ function renderProject() {
     <div class="ph-title"><span class="p-color" style="background:${p.color}"></span>${esc(p.name)}</div>
     ${info.length ? `<div class="ph-info">${info.map(esc).join('<span class="sep"> · </span>')}</div>` : ''}
     <div class="ph-meta">
-      <span><input type="date" id="ph-start" value="${p.startDate || ''}"> — <input type="date" id="ph-end" value="${p.endDate || ''}"></span>
+      <span class="ms-start"><label>시작일</label><input type="date" id="ph-start" value="${p.startDate || ''}"></span>
     </div>
+    ${msSectionHTML(p)}
     ${progressBarHTML(p.id, false)}
     ${(p.mainFolder || p.workFolder || p.designFolder) ? `<div class="ph-folders">
       ${p.mainFolder ? `<span class="folder-chip" data-path="${esc(p.mainFolder)}" title="${esc(p.mainFolder)}">📁 메인폴더</span>` : ''}
@@ -2026,6 +2287,7 @@ function renderProject() {
         <button class="btn primary" id="s-add">추가</button>
       </div>
       ${asgPickerHTML('s-asg', [])}
+      <div class="load-warn" id="s-warn"></div>
       <textarea class="add-content" id="s-content" placeholder="상세 내용 (선택, 비워도 됩니다)"></textarea>
       <div class="add-hint">종료일까지 넣으면 캘린더에 기간 막대로 표시됩니다 · 담당자를 고르면 그 사람의 "내 일정"에도 나옵니다 · '개인 일정'은 배지만 붙고 모두에게 보입니다</div>`;
     if (!schedules.length) {
@@ -2051,6 +2313,7 @@ function renderProject() {
                   <label class="personal-chk"><input type="checkbox" class="e-personal" ${s.isPersonal ? 'checked' : ''}> 개인 일정</label>
                 </div>
                 ${asgPickerHTML('e-asg', asgOf(s))}
+                <div class="load-warn e-warn"></div>
                 <textarea class="e-content" placeholder="상세 내용 (선택)">${esc(s.content || '')}</textarea>
                 <div class="row2">
                   <button class="btn ghost" data-act="cancel-edit">취소</button>
@@ -2156,8 +2419,8 @@ function bindProjectEvents(p) {
     sel = data.projects[0]?.id || null;
     persist(); render();
   };
-  $('#ph-start').onchange = (e) => { p.startDate = e.target.value; persist(); };
-  $('#ph-end').onchange = (e) => { p.endDate = e.target.value; persist(); };
+  $('#ph-start').onchange = (e) => { p.startDate = e.target.value; persist(); render(); };
+  bindMsSection(p);
 
   document.querySelectorAll('.folder-chip').forEach(el => {
     el.onclick = async () => {
@@ -2322,11 +2585,13 @@ function bindProjectEvents(p) {
       $('#s-title')?.focus();
     };
     $('#s-add').onclick = add;
+    bindLoadWarn(document.getElementById('main-inner'), '#s-date', '#s-end', '.asg-pick.s-asg', $('#s-warn'), null);
     $('#s-title').onkeydown = (e) => { if (e.key === 'Enter') add(); };
 
     document.querySelectorAll('.sch-item').forEach(el => {
       const s = data.schedules.find(x => x.id === el.dataset.id);
       if (el.classList.contains('editing')) {
+        bindLoadWarn(el, '.e-date', '.e-end', '.asg-pick.e-asg', el.querySelector('.e-warn'), s.id);
         const doCancel = () => { editingScheduleId = null; render(); };
         const doSave = async () => {
           const newTitle = el.querySelector('.e-title').value.trim();
@@ -2435,8 +2700,9 @@ function weekStartOf(date) {
 function buildCalendarBars(filteredProjects, filteredSchedules) {
   const bars = [];
   for (const p of filteredProjects) {
-    if (p.startDate && p.endDate && p.endDate >= p.startDate) {
-      bars.push({ kind: 'proj', pid: p.id, start: p.startDate, end: p.endDate,
+    const pe = projEnd(p);
+    if (p.startDate && pe && pe >= p.startDate) {
+      bars.push({ kind: 'proj', pid: p.id, start: p.startDate, end: pe,
                   label: p.name, color: p.color, done: p.status === '완료' });
     }
   }
@@ -2448,6 +2714,166 @@ function buildCalendarBars(filteredProjects, filteredSchedules) {
   }
   return bars;
 }
+
+
+/* ---------------- 프로젝트 전체 타임라인 ---------------- */
+let gtMode = 'm', gtDots = false, gtDone = false, gtAutoScroll = true;
+function renderTimeline() {
+  const today = todayStr();
+  const _pw = document.querySelector('.gt-wrap'); const prevLeft = _pw ? _pw.scrollLeft : 0, prevTop = _pw ? _pw.scrollTop : 0;
+  const projs = data.projects.filter(p => projectMatchesFilter(p) && (gtDone || p.status !== '완료'));
+  const schedBy = {}; data.schedules.forEach(x => { (schedBy[x.projectId] = schedBy[x.projectId] || []).push(x); });
+  const firstOf = (p) => p.startDate || (schedBy[p.id] || []).map(x => x.date).sort()[0] || msOf(p)[0]?.date || p.endDate || '9999-99-99';
+  projs.sort((a, b) => firstOf(a).localeCompare(firstOf(b)) || a.name.localeCompare(b.name, 'ko'));
+
+  // 표시 구간: 월별 = 지난 2달 ~ 앞으로 8달(+ 프로젝트 날짜가 더 넓으면 확장), 전체 기간 = 모든 날짜를 한 화면에 맞춤
+  const weekTier = gtMode === 'm';
+  const now = new Date();
+  const allDates = [today];
+  projs.forEach(p => { [p.startDate, projEnd(p)].forEach(d => d && allDates.push(d)); msOf(p).forEach(m => allDates.push(m.date)); (schedBy[p.id] || []).forEach(x => { allDates.push(x.date); if (x.endDate) allDates.push(x.endDate); }); });
+  allDates.sort();
+  const lo = new Date(allDates[0] + 'T00:00:00'), hi = new Date(allDates[allDates.length - 1] + 'T00:00:00');
+  let winS, winE;
+  if (gtMode === 'all') { winS = new Date(lo.getFullYear(), lo.getMonth(), 1); winE = new Date(hi.getFullYear(), hi.getMonth() + 1, 1); }
+  else {
+    const minS = new Date(now.getFullYear(), now.getMonth() - 24, 1), maxE = new Date(now.getFullYear(), now.getMonth() + 25, 1);
+    const baseS = new Date(now.getFullYear(), now.getMonth() - 2, 1), baseE = new Date(now.getFullYear(), now.getMonth() + 9, 1);
+    const wantS = new Date(Math.min(baseS, new Date(lo.getFullYear(), lo.getMonth(), 1))), wantE = new Date(Math.max(baseE, new Date(hi.getFullYear(), hi.getMonth() + 1, 1)));
+    winS = new Date(Math.max(wantS, minS)); winE = new Date(Math.min(wantE, maxE));
+  }
+  const S = _dayNum(dstr(winS)), E = _dayNum(dstr(winE));
+  const days = E - S;
+  const nameW = window.innerWidth <= 760 ? 118 : 190;
+  const avail = Math.max(320, ($('#main-inner').clientWidth || 900) - nameW - 40);
+  const dayPx = weekTier ? 26 : Math.max(1.2, Math.min(14, avail / days));
+  const W = Math.round(days * dayPx);
+  const x = (n) => (n - S) * dayPx;
+  const monthH = weekTier ? 30 : 34, weekH = weekTier ? 26 : 0, headH = monthH + weekH;
+
+  // 헤더: 월 → (월별 보기일 때) 주차
+  let monthsHtml = '', weeksHtml = '', grid = '', monthStarts = [];
+  const nowM = new Date();
+  for (let m = new Date(winS); m < winE; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+    const next = new Date(m.getFullYear(), m.getMonth() + 1, 1);
+    const a = _dayNum(dstr(m)), b = _dayNum(dstr(next));
+    const wpx = (b - a) * dayPx;
+    const isNow = m.getFullYear() === nowM.getFullYear() && m.getMonth() === nowM.getMonth();
+    const label = (!weekTier && wpx < 46) ? String(m.getMonth() + 1) : (weekTier ? `${m.getFullYear()}년 ${m.getMonth() + 1}월` : `${m.getFullYear()}.${String(m.getMonth() + 1).padStart(2, '0')}`);
+    monthsHtml += `<div class="gt-month ${isNow ? 'thisM' : ''}" style="left:${x(a)}px;width:${wpx}px"><span>${label}</span></div>`;
+    grid += `<div class="gt-gridline mo ${weekTier ? 'strong' : ''}" style="left:${x(a)}px"></div>`;
+    monthStarts.push(x(a));
+    if (weekTier) {
+      let cur = new Date(m), wk = 1;
+      while (cur < next) {
+        const dn = _dayNum(dstr(cur));
+        const segEnd = Math.min(dn + (7 - cur.getDay()), b);           // 일요일 시작 주 (캘린더와 동일)
+        const wpx2 = (segEnd - dn) * dayPx;
+        const tn0 = _dayNum(today);
+        const isNowW = tn0 >= dn && tn0 < segEnd;
+        const e = new Date((segEnd - 1) * 86400000);
+        weeksHtml += `<div class="gt-week ${isNowW ? 'now' : ''}" style="left:${x(dn)}px;width:${wpx2}px" title="${m.getMonth() + 1}/${cur.getDate()} ~ ${e.getUTCMonth() + 1}/${e.getUTCDate()}">${wpx2 >= 62 ? wk + '주차' : wk + '주'}</div>`;
+        if (dn !== a) grid += `<div class="gt-gridline wk" style="left:${x(dn)}px"></div>`;
+        cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + (segEnd - dn)); // 다음 주 시작(로컬 날짜 연산)
+        wk++;
+      }
+    }
+  }
+  const tn = _dayNum(today);
+  const todayLine = (tn >= S && tn < E) ? `${weekTier ? `<div class="gt-todaycol" style="left:${x(tn)}px;width:${dayPx}px"></div>` : ''}<div class="gt-today" style="left:${x(tn) + dayPx / 2 - 1}px"></div>` : '';
+
+  // 행
+  const clip = (a, b) => ({ a: Math.max(a, S), b: Math.min(b, E - 1), cl: a < S, cr: b > E - 1, ok: !(b < S || a > E - 1) });
+  let rows = '', shown = 0;
+  for (const p of projs) {
+    const list = schedBy[p.id] || [];
+    const ranges = list.filter(q => q.endDate && q.endDate > q.date).sort((a, b) => a.date.localeCompare(b.date));
+    const singles = gtDots ? list.filter(q => !(q.endDate && q.endDate > q.date)) : [];
+    let band = '';
+    const pe = projEnd(p);
+    if (p.startDate && pe && pe >= p.startDate) {
+      const c = clip(_dayNum(p.startDate), _dayNum(pe));
+      if (c.ok) band = `<div class="gt-period ${c.cl ? 'cl' : ''} ${c.cr ? 'cr' : ''}" style="left:${x(c.a)}px;width:${(c.b - c.a + 1) * dayPx}px;background:${hexA(p.color, 0.10)};border-color:${hexA(p.color, 0.55)}"></div>`;
+    }
+    const lanes = []; let evs = '';
+    for (const q of ranges) {
+      const c = clip(_dayNum(q.date), _dayNum(q.endDate)); if (!c.ok) continue;
+      let lane = lanes.findIndex(last => last < c.a); if (lane < 0) { lane = lanes.length; lanes.push(0); }
+      lanes[lane] = c.b;
+      const w = (c.b - c.a + 1) * dayPx;
+      const late = !q.done && q.endDate < today;
+      evs += `<div class="gt-ev ${q.done ? 'done' : ''} ${late ? 'late' : ''} ${c.cl ? 'cl' : ''} ${c.cr ? 'cr' : ''}" data-pid="${p.id}" style="left:${x(c.a)}px;width:${w}px;top:${12 + lane * 22}px;background:${p.color}" title="${esc(p.name)} · ${esc(q.title)} (${fmtDate(q.date)} — ${fmtDate(q.endDate)})${asgOf(q).length ? ' · 담당 ' + esc(asgText(q)) : ''}">${w > 46 ? esc(q.title) : ''}</div>`;
+    }
+    const laneCnt = Math.max(1, lanes.length);
+    let dots = '';
+    for (const q of singles) {
+      const n = _dayNum(q.date); if (n < S || n >= E) continue;
+      dots += `<div class="gt-dot ${q.done ? 'done' : ''}" data-pid="${p.id}" style="left:${x(n) + dayPx / 2 - 4.5}px;top:${12 + laneCnt * 22 + 4 + (msOf(p).length ? 24 : 0)}px;background:${p.color}" title="${esc(p.name)} · ${esc(q.title)} (${fmtDate(q.date)})"></div>`;
+    }
+    const msList = msOf(p);
+    const msTop = 12 + laneCnt * 22 + 2;
+    let flags = '';
+    for (const m of msList) {
+      const n = _dayNum(m.date); if (n < S || n >= E) continue;
+      const late = !m.done && m.date < today;
+      const dn = new Date(m.date + 'T00:00:00');
+      flags += `<div class="gt-msline" style="left:${x(n) + dayPx / 2 - 1}px;background:${late ? 'var(--red)' : hexA(p.color, 0.65)}"></div>
+        <div class="gt-flag ${m.done ? 'done' : ''} ${late ? 'late' : ''}" data-pid="${p.id}" style="left:${x(n) + dayPx / 2 - 4}px;top:${msTop}px;color:${late ? 'var(--red)' : p.color}" title="${esc(p.name)} · ${esc(m.name)} (${fmtDate(m.date)})${m.done ? ' — 완료' : ''}"><i>⚑</i>${dayPx >= 8 ? `<span>${esc(m.name)} ${dn.getMonth() + 1}/${dn.getDate()}</span>` : ''}</div>`;
+    }
+    const hasFlags = !!flags;
+    const h = Math.max(60, 12 + laneCnt * 22 + (hasFlags ? 24 : 0) + (singles.length ? 20 : 6));
+    const period = (p.startDate || projEnd(p)) ? `${p.startDate ? fmtShort(p.startDate) : '?'} — ${projEnd(p) ? fmtShort(projEnd(p)) : '?'}` : '기간 미설정';
+    rows += `<div class="gt-row" style="height:${h}px">
+      <div class="gt-name ${p.status !== '진행중' ? 'hold' : ''}" data-pid="${p.id}"><div class="nm"><span class="dot" style="background:${p.color}"></span><span class="t">${esc(p.name)}</span></div><div class="sub">${esc(period)}${p.status !== '진행중' ? ' · ' + esc(p.status) : ''}</div></div>
+      <div class="gt-track" style="width:${W}px">${band}${flags}${evs}${dots}</div></div>`;
+    shown++;
+  }
+
+  const CALSEG = `<div class="seg cal-seg" id="cal-seg"><button data-v="calendar" class="${view === 'calendar' ? 'on' : ''}">달력</button><button data-v="timeline" class="${view === 'timeline' ? 'on' : ''}">타임라인</button></div>`;
+  $('#main-inner').innerHTML = `
+    <div class="gt-bar">
+      ${CALSEG}
+      <div class="seg" id="gt-mode">${[['m', '월별 · 주차'], ['all', '전체 기간']].map(([k, l]) => `<button data-v="${k}" class="${gtMode === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <div class="gt-nav" style="display:${weekTier ? 'flex' : 'none'};gap:4px"><button id="gt-prev" title="이전 달">‹</button><button id="gt-today">이번 달</button><button id="gt-next" title="다음 달">›</button></div>
+      <span class="spacer"></span>
+      <label class="gt-chk"><input type="checkbox" id="gt-dots" ${gtDots ? 'checked' : ''}> 하루짜리 일정도 표시</label>
+      <label class="gt-chk"><input type="checkbox" id="gt-done" ${gtDone ? 'checked' : ''}> 완료 프로젝트 포함</label>
+    </div>
+    <div class="gt-legend">
+      <span><i style="width:22px;height:10px;border:1px dashed var(--gray);border-radius:3px"></i>프로젝트 전체 기간</span>
+      <span><i style="width:22px;height:10px;background:var(--gray);border-radius:3px"></i>기간 일정 (일정에 종료일을 넣으면 표시)</span>
+      <span style="color:var(--ink-soft)"><b style="margin-right:4px">⚑</b>단계 (송부 · 납품 — 프로젝트에서 등록)</span>
+      ${gtDots ? `<span><i style="width:8px;height:8px;background:var(--gray);transform:rotate(45deg)"></i>하루 일정</span>` : ''}
+      <span><i style="width:22px;height:10px;border-radius:3px;box-shadow:0 0 0 2px var(--red)"></i>마감 지남</span>
+      ${weekTier ? '<span>· 주차는 일요일 시작(캘린더와 동일)</span>' : ''}
+      ${projFilter && projFilter !== '__ALL__' ? `<span>· 왼쪽 담당자 필터(${esc(projFilter)}) 적용 중</span>` : ''}
+    </div>
+    ${shown ? `<div class="gt-wrap" style="--gt-name:${nameW}px"><div class="gt-inner" style="width:${W + nameW}px">
+      <div class="gt-head"><div class="gt-corner">프로젝트</div><div class="gt-hcols" style="width:${W}px"><div class="gt-months" style="height:${monthH}px">${monthsHtml}</div>${weekTier ? `<div class="gt-weeks" style="height:${weekH}px">${weeksHtml}</div>` : ''}</div></div>
+      ${rows}
+      <div class="gt-overlay" style="width:${W}px;top:${headH}px">${grid}${todayLine}</div>
+    </div></div>` : `<div class="gt-empty">표시할 프로젝트가 없어요${projFilter && projFilter !== '__ALL__' ? ' (왼쪽 담당자 필터를 "전체"로 바꿔보세요)' : ''}</div>`}`;
+
+  document.querySelectorAll('.gt-name, .gt-ev, .gt-dot, .gt-flag').forEach(el => {
+    el.onclick = () => { sel = el.dataset.pid; view = 'project'; tab = 'schedule'; render(); };
+  });
+  document.querySelectorAll('#gt-mode button').forEach(el => { el.onclick = () => { gtAutoScroll = true; gtMode = el.dataset.v; render(); }; });
+  const wrapEl = document.querySelector('.gt-wrap');
+  const curMonthX = (() => { const m0 = new Date(now.getFullYear(), now.getMonth(), 1); return x(_dayNum(dstr(m0))); })();
+  if ($('#gt-prev') && wrapEl) {
+    $('#gt-prev').onclick = () => { const L = wrapEl.scrollLeft; const t = [...monthStarts].reverse().find(v => v < L - 4); wrapEl.scrollTo({ left: t === undefined ? 0 : t, behavior: 'smooth' }); };
+    $('#gt-next').onclick = () => { const L = wrapEl.scrollLeft; const t = monthStarts.find(v => v > L + 4); if (t !== undefined) wrapEl.scrollTo({ left: t, behavior: 'smooth' }); };
+    $('#gt-today').onclick = () => wrapEl.scrollTo({ left: curMonthX, behavior: 'smooth' });
+  }
+  $('#gt-dots').onchange = (e) => { gtDots = e.target.checked; render(); };
+  $('#gt-done').onchange = (e) => { gtDone = e.target.checked; render(); };
+  if (wrapEl) {
+    if (gtAutoScroll && weekTier) wrapEl.scrollLeft = Math.max(0, curMonthX);
+    else if (gtAutoScroll) wrapEl.scrollLeft = 0;
+    else { wrapEl.scrollLeft = prevLeft; wrapEl.scrollTop = prevTop; }
+  }
+  gtAutoScroll = false;
+}
+window.addEventListener('resize', () => { if (view === 'timeline' && gtMode === 'all') { clearTimeout(window.__gtT); window.__gtT = setTimeout(renderTimeline, 120); } });
 
 function renderCalendar() {
   if (calViewMode === 'week') { renderCalendarWeek(); return; }
@@ -2491,6 +2917,7 @@ function renderCalendarMonth() {
 
   let html = `
     <div class="cal-head">
+      <div class="seg cal-seg" id="cal-seg"><button data-v="calendar" class="${view === 'calendar' ? 'on' : ''}">달력</button><button data-v="timeline" class="${view === 'timeline' ? 'on' : ''}">타임라인</button></div>
       <div class="cal-title" id="cal-title">${y}.${String(m + 1).padStart(2, '0')}</div>
       <div class="cal-nav">
         <button id="cal-prev">‹</button>
@@ -2527,7 +2954,7 @@ function renderCalendarMonth() {
       const hol = HOLIDAYS[ds];
       const famDay = isFamilyDay(ds);
       const dayCls = hol ? 'hol' : famDay ? 'family' : i === 0 ? 'sun' : i === 6 ? 'sat' : '';
-      const evs = filteredSchedules.filter(s => !isRange(s) && s.date === ds).sort((a, b) => a.done - b.done);
+      const evs = filteredSchedules.concat(msPseudo(filteredProjects)).filter(s => !isRange(s) && s.date === ds).sort((a, b) => a.done - b.done || (b._ms ? 1 : 0) - (a._ms ? 1 : 0));
       const shown = evs.slice(0, 3);
       cells += `<div class="cal-cell ${other ? 'other' : ''} ${ds === today ? 'today' : ''}">
         <div class="cal-day-row">
@@ -2535,13 +2962,7 @@ function renderCalendarMonth() {
           ${hol ? `<span class="hol-name">${hol}</span>` : famDay ? `<span class="family-name">패밀리데이</span>` : ''}
         </div>
         <div class="bar-space" style="height:${barSpaceH}px"></div>`;
-      for (const s of shown) {
-        const p = projMap[s.projectId];
-        const _late = !s.done && s.date < today;
-        const _pc = projColor(s.projectId);
-        cells += `<div class="cal-ev ${s.done ? 'done' : ''} ${_late ? 'late' : ''}" style="--c:${_pc};--bg-c:${hexA(_pc, 0.14)}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}">
-          <span class="ev-label">${esc(s.title)}</span>${asgOf(s).length ? `<span class="ev-av">${esc(initials(asgOf(s)[0]))}${asgOf(s).length > 1 ? '+' + (asgOf(s).length - 1) : ''}</span>` : ''}</div>`;
-      }
+      for (const s of shown) cells += calEvHTML(s, projMap, today);
       if (evs.length > 3) cells += `<div class="cal-more">+${evs.length - 3}</div>`;
       cells += `</div>`;
     }
@@ -2679,6 +3100,7 @@ function renderCalendarWeek() {
 
   let html = `
     <div class="cal-head">
+      <div class="seg cal-seg" id="cal-seg"><button data-v="calendar" class="${view === 'calendar' ? 'on' : ''}">달력</button><button data-v="timeline" class="${view === 'timeline' ? 'on' : ''}">타임라인</button></div>
       <div class="cal-title" id="cal-title-week">${titleLabel}</div>
       <div class="cal-nav">
         <button id="cal-prev">‹</button>
@@ -2702,18 +3124,14 @@ function renderCalendarWeek() {
     const famDay = isFamilyDay(ds);
     const dow = d.getDay(); // 0=일 ... 6=토 (실제 날짜 기준, 표시 순서와 무관)
     const dayCls = hol ? 'hol' : famDay ? 'family' : dow === 0 ? 'sun' : dow === 6 ? 'sat' : '';
-    const evs = filteredSchedules.filter(s => !isRange(s) && s.date === ds).sort((a, b) => a.done - b.done);
+    const evs = filteredSchedules.concat(msPseudo(filteredProjects)).filter(s => !isRange(s) && s.date === ds).sort((a, b) => a.done - b.done || (b._ms ? 1 : 0) - (a._ms ? 1 : 0));
     cells += `<div class="cal-cell cal-cell-week ${ds === today ? 'today' : ''}">
       <div class="cal-day-row">
         <span class="cal-day ${dayCls}">${d.getMonth() + 1}/${d.getDate()}</span>
         ${hol ? `<span class="hol-name">${hol}</span>` : famDay ? `<span class="family-name">패밀리데이</span>` : ''}
       </div>
       <div class="bar-space" style="height:${barSpaceH}px"></div>`;
-    for (const s of evs) {
-      const p = projMap[s.projectId];
-      cells += `<div class="cal-ev ${s.done ? 'done' : ''}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}">
-        <div class="dot" style="background:${s.done ? '#C8C8C8' : projColor(s.projectId)}"></div><span class="ev-label">${esc(s.title)}${asgOf(s).length ? `<span class="ev-asg"> · ${esc(asgText(s))}</span>` : ''}</span></div>`;
-    }
+    for (const s of evs) cells += calEvHTML(s, projMap, today);
     cells += `</div>`;
   }
 
@@ -2811,6 +3229,7 @@ function renderWorklog() {
 
   let html = `
     <div class="cal-head">
+      <div class="seg cal-seg" id="cal-seg"><button data-v="calendar" class="${view === 'calendar' ? 'on' : ''}">달력</button><button data-v="timeline" class="${view === 'timeline' ? 'on' : ''}">타임라인</button></div>
       <div class="cal-title">${y}.${String(m + 1).padStart(2, '0')} <span class="wl-title-sub">업무일지</span></div>
       <div class="cal-nav">
         <button id="wl-prev">‹</button>
@@ -3022,6 +3441,38 @@ function closeYMPicker() {
 }
 
 /* ---------------- modal ---------------- */
+
+let modalMs = [], modalEnd = '';
+function renderModalMs() {
+  const list = $('#m-ms-list');
+  modalMs.sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  list.innerHTML = modalMs.map(m => `<div class="m-ms-row" data-id="${m.id}">
+      <input class="m-ms-name" list="ms-presets" value="${esc(m.name)}" placeholder="단계 이름">
+      <input type="date" class="m-ms-date" value="${m.date || ''}">
+      <label class="m-ms-done" title="완료"><input type="checkbox" ${m.done ? 'checked' : ''}> 완료</label>
+      <button type="button" class="m-ms-x" title="삭제">×</button></div>`).join('') +
+    (modalEnd ? `<div class="m-ms-row legacy"><span class="m-ms-lg">종료일 (기존)</span><input type="date" id="m-legacy-end" value="${modalEnd}"><span></span><button type="button" class="m-ms-x" id="m-legacy-x" title="지우기">×</button></div>` : '') +
+    `<datalist id="ms-presets">${MS_PRESETS.map(n => `<option value="${esc(n)}">`).join('')}</datalist>`;
+  list.querySelectorAll('.m-ms-row[data-id]').forEach(row => {
+    const m = modalMs.find(x => x.id === row.dataset.id);
+    row.querySelector('.m-ms-name').oninput = (e) => { m.name = e.target.value; };
+    row.querySelector('.m-ms-date').onchange = (e) => { m.date = e.target.value; renderModalMs(); };
+    row.querySelector('.m-ms-done input').onchange = (e) => { m.done = e.target.checked || undefined; };
+    row.querySelector('.m-ms-x').onclick = () => { modalMs = modalMs.filter(x => x.id !== m.id); renderModalMs(); };
+  });
+  if ($('#m-legacy-end')) { $('#m-legacy-end').onchange = (e) => { modalEnd = e.target.value; }; $('#m-legacy-x').onclick = () => { modalEnd = ''; renderModalMs(); }; }
+  $('#m-ms-quick').innerHTML = MS_PRESETS.map(n => `<button type="button" class="ms-q" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('') + `<button type="button" class="ms-q" data-n="">+ 직접 입력</button>`;
+  $('#m-ms-quick').querySelectorAll('.ms-q').forEach(b => {
+    b.onclick = () => {
+      const last = modalMs.filter(x => x.date).map(x => x.date).sort().pop() || $('#m-start').value || todayStr();
+      const d = new Date(last + 'T00:00:00'); d.setDate(d.getDate() + 7);
+      const m = { id: uid(), name: b.dataset.n, date: dstr(d) };
+      modalMs.push(m); renderModalMs();
+      const row = $('#m-ms-list').querySelector(`.m-ms-row[data-id="${m.id}"] .m-ms-name`); if (row && !m.name) row.focus();
+    };
+  });
+}
+
 function openModal(p) {
   editingProjectId = p ? p.id : null;
   $('#m-title').textContent = p ? '프로젝트 편집' : '새 프로젝트';
@@ -3030,7 +3481,9 @@ function openModal(p) {
   $('#m-scale').value = p?.scale || '';
   $('#m-status').value = p ? p.status : '진행중';
   $('#m-start').value = p?.startDate || todayStr();
-  $('#m-end').value = p?.endDate || '';
+  modalMs = (p && Array.isArray(p.milestones) ? p.milestones : []).map(m => ({ ...m }));
+  modalEnd = p?.endDate || '';
+  renderModalMs();
   $('#m-mainfolder').value = p?.mainFolder || '';
   $('#m-workfolder').value = p?.workFolder || '';
   $('#m-designfolder').value = p?.designFolder || '';
@@ -3062,15 +3515,19 @@ $('#m-save').onclick = () => {
     scale: $('#m-scale').value.trim(),
     status: $('#m-status').value,
     startDate: $('#m-start').value,
-    endDate: $('#m-end').value,
+    endDate: modalEnd || '',
     mainFolder: $('#m-mainfolder').value.trim(),
     workFolder: $('#m-workfolder').value.trim(),
     designFolder: $('#m-designfolder').value.trim()
   };
+  const msClean = modalMs.filter(m => (m.name || '').trim() && m.date).map(m => { const o = { id: m.id, name: m.name.trim(), date: m.date }; if (m.done) o.done = true; return o; });
   if (editingProjectId) {
-    Object.assign(data.projects.find(x => x.id === editingProjectId), fields);
+    const pp = data.projects.find(x => x.id === editingProjectId);
+    Object.assign(pp, fields);
+    if (msClean.length) pp.milestones = msClean; else delete pp.milestones;
   } else {
     const p = { id: uid(), ...fields, color: pickColor() };
+    if (msClean.length) p.milestones = msClean;
     data.projects.push(p);
     sel = p.id; view = 'project';
   }
@@ -3322,7 +3779,12 @@ document.addEventListener('click', (e) => {
   }
 });
 $('#btn-new').onclick = () => openModal(null);
-$('#btn-cal').onclick = () => { view = view === 'calendar' ? 'project' : 'calendar'; render(); };
+let lastCalView = 'calendar';
+$('#btn-cal').onclick = () => { view = (view === 'calendar' || view === 'timeline') ? 'project' : lastCalView; if (view === 'timeline') gtAutoScroll = true; render(); };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#cal-seg button'); if (!b) return;
+  view = b.dataset.v; lastCalView = view; if (view === 'timeline') gtAutoScroll = true; render();
+});
 $('#btn-folder').onclick = () => window.api.openFolder();
 $('#search').oninput = () => renderSidebar();
 
@@ -3355,6 +3817,9 @@ function collectSearchResults(query) {
       if (matchedAssignee) snippetParts.push(`담당자: ${matchedAssignee.role} ${matchedAssignee.name}`);
       results.push({ type: 'proj', pid: p.id, title: p.name, snippet: snippetParts.join(' · '), date: p.startDate || '' });
     }
+  }
+  for (const p of data.projects) for (const m of msOf(p)) {
+    if (String(m.name).toLowerCase().includes(q)) results.push({ type: 'proj', pid: p.id, title: `🚩 ${m.name}`, snippet: `${p.name} · ${fmtDate(m.date)}${m.done ? ' (완료)' : ''}`, date: m.date });
   }
   for (const s of data.schedules) {
     const hay = `${s.title} ${s.content || ''}`.toLowerCase();
@@ -3527,13 +3992,15 @@ window.api.onMaximizedChanged((isMax) => setMaxIcon(isMax));
 /* ---------------- render root ---------------- */
 function render() {
   $('#main-scroll').classList.toggle('home-fixed', view === 'dashboard');
+  $('#main-scroll').classList.toggle('gt-wide', view === 'timeline');
   renderSidebar();
-  $('#btn-cal').classList.toggle('active', view === 'calendar');
+  $('#btn-cal').classList.toggle('active', view === 'calendar' || view === 'timeline');
   $('#btn-home').classList.toggle('active', view === 'dashboard');
   $('#btn-worklog').classList.toggle('active', view === 'worklog');
   if (view === 'calendar') renderCalendar();
   else if (view === 'dashboard') renderDashboard();
   else if (view === 'worklog') renderWorklog();
+  else if (view === 'timeline') renderTimeline();
   else renderProject();
   if (view === 'project' && sel && data.lastProjectId !== sel) {
     data.lastProjectId = sel;
