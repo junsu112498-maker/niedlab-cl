@@ -688,7 +688,7 @@
 </div>
 <div id="app">
   <div id="topbar">
-    <div class="logo"><img src="logo.png" alt="NIED LAB"><span> / PROJECT v1.2.2</span></div>
+    <div class="logo"><img src="logo.png" alt="NIED LAB"><span id="app-ver"> / PROJECT</span></div>
     <button class="btn" id="btn-home">홈</button>
     <button class="btn" id="btn-cal">캘린더</button>
     <button class="btn" id="btn-worklog">업무일지</button>
@@ -1154,6 +1154,10 @@ const fmtShort = (d) => d ? d.slice(5).replace('-', '.') : '';
 const wdOf = (d) => WD[new Date(d + 'T00:00:00').getDay()];
 const dstr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
 const todayStr = () => dstr(new Date());
+
+/* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
+const APP_VERSION = '1.2.3';
+(() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
    서버에는 projects/schedules/memos/worklogs/members 만 올라가고,
