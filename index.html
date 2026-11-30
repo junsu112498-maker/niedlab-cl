@@ -652,7 +652,8 @@
   .d2-date { font-size: 12px; color: var(--gray); letter-spacing: .08em; font-weight: 700; }
   .d2-hello { font-size: 24px; font-weight: 800; margin-top: 4px; letter-spacing: -.01em; }
   .d2-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 26px; }
-  .d2-kpi { background: var(--soft); border-radius: 12px; padding: 14px 16px; }
+  .d2-kpi { background: var(--soft); border-radius: 12px; padding: 14px 16px; cursor: pointer; user-select: none; transition: transform .08s; }
+  .d2-kpi:hover { filter: brightness(.97); } .d2-kpi:active { transform: scale(.98); }
   .d2-kpi .n { font-family: var(--mono); font-size: 28px; font-weight: 800; line-height: 1.1; }
   .d2-kpi .l { font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
   .d2-kpi.red { background: var(--red-soft); } .d2-kpi.red .n { color: var(--red); }
@@ -1440,7 +1441,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1971,7 +1972,7 @@ function projectCardsHTML(list) {
   }).join('');
 }
 
-let dashSchedScope = 'mine', dashProjScope = 'mine';
+let dashSchedScope = 'mine', dashProjScope = 'mine', dashKpi = null; // dashKpi: null | 'today' | 'late' | 'week' | 'proj' (한 번에 하나, 다시 누르면 해제)
 const initials = (n) => String(n || '').split(' ')[0]; // 직급 빼고 이름만 (예: 방준수)
 function avatarsHTML(s) {
   const a = asgOf(s); if (!a.length) return '';
@@ -1995,7 +1996,10 @@ function renderDashboard() {
   const wkEnd = addDays(7 - new Date(today + 'T00:00:00').getDay()); // 이번 주 일요일
   const mineAll = collectUpcomingSchedules(true, Infinity);
   const everyAll = collectUpcomingSchedules(false, Infinity);
-  const list = dashSchedScope === 'mine' ? mineAll : everyAll;
+  const kpiSched = { today: x => x.due === today, late: x => x.due < today, week: x => x.due >= today && x.due <= wkEnd }[dashKpi];
+  const projActive = new Set(data.projects.filter(p => p.status === '진행중').map(p => p.id));
+  let list = kpiSched ? mineAll.filter(kpiSched) : (dashSchedScope === 'mine' ? mineAll : everyAll);
+  if (dashKpi === 'proj') list = list.filter(x => projActive.has(x.p.id));
   const groups = [
     { k: 'late', label: '⚠ 지연', cls: 'red', items: list.filter(x => x.due < today) },
     { k: 'today', label: '오늘', items: list.filter(x => x.due === today) },
@@ -2012,8 +2016,10 @@ function renderDashboard() {
   }).join('') || `<div class="d2-empty">${dashSchedScope === 'mine' ? '내게 배정된 예정 일정이 없어요 🎉' : '예정된 일정이 없어요'}</div>`;
   const moreBtn = list.length > LIMIT ? `<span class="dash-more" data-kind="${dashSchedScope === 'mine' ? 'sched-mine' : 'sched-all'}">더보기 (${list.length})</span>` : '';
 
+  const kpiPids = kpiSched ? new Set(list.map(x => x.p.id)) : null;
   const projs = collectProjectCards(dashProjScope === 'mine', Infinity)
-    .filter(p => !statusFilter || p.status === statusFilter);
+    .filter(p => !statusFilter || p.status === statusFilter)
+    .filter(p => dashKpi === 'proj' ? p.status === '진행중' : (!kpiPids || kpiPids.has(p.id)));
   const nextOf = (pid) => everyAll.find(x => x.p.id === pid);
   const projHTML = projs.length ? projs.map(p => {
     const nx = nextOf(p.id);
@@ -2038,10 +2044,10 @@ function renderDashboard() {
     <div class="dash2">
       <div class="d2-head"><div><div class="d2-date">${dateLabel}</div><div class="d2-hello">${me ? esc(me) + '님, 안녕하세요' : '안녕하세요'}</div></div></div>
       <div class="d2-kpis">
-        <div class="d2-kpi dark"><div class="n">${nToday}</div><div class="l">내 오늘 일정</div></div>
-        <div class="d2-kpi ${nLate ? 'red' : ''}"><div class="n">${nLate}</div><div class="l">내 지연 일정</div></div>
-        <div class="d2-kpi"><div class="n">${nWeek}</div><div class="l">내 이번 주 일정</div></div>
-        <div class="d2-kpi"><div class="n">${counts.진행중}</div><div class="l">진행중 프로젝트</div></div>
+        <div class="d2-kpi ${dashKpi === 'today' ? 'dark' : ''}" data-kpi="today"><div class="n">${nToday}</div><div class="l">내 오늘 일정</div></div>
+        <div class="d2-kpi ${dashKpi === 'late' ? 'dark' : (nLate ? 'red' : '')}" data-kpi="late"><div class="n">${nLate}</div><div class="l">내 지연 일정</div></div>
+        <div class="d2-kpi ${dashKpi === 'week' ? 'dark' : ''}" data-kpi="week"><div class="n">${nWeek}</div><div class="l">내 이번 주 일정</div></div>
+        <div class="d2-kpi ${dashKpi === 'proj' ? 'dark' : ''}" data-kpi="proj"><div class="n">${counts.진행중}</div><div class="l">진행중 프로젝트</div></div>
       </div>
       <div class="d2-grid">
         <section>
@@ -2066,8 +2072,9 @@ function renderDashboard() {
     el.onclick = () => { sel = el.dataset.pid; view = 'project'; tab = 'schedule'; render(); };
   });
   document.querySelectorAll('.dash-more').forEach(el => { el.onclick = () => openDashMore(el.dataset.kind); });
+  document.querySelectorAll('.d2-kpi').forEach(el => { el.onclick = () => { dashKpi = dashKpi === el.dataset.kpi ? null : el.dataset.kpi; render(); }; });
   document.querySelectorAll('.d2-chip').forEach(el => { el.onclick = () => { statusFilter = el.dataset.status || null; render(); }; });
-  document.querySelectorAll('#seg-sched button').forEach(el => { el.onclick = () => { dashSchedScope = el.dataset.v; render(); }; });
+  document.querySelectorAll('#seg-sched button').forEach(el => { el.onclick = () => { dashSchedScope = el.dataset.v; dashKpi = null; render(); }; });
   document.querySelectorAll('#seg-proj button').forEach(el => { el.onclick = () => { dashProjScope = el.dataset.v; render(); }; });
 }
 
