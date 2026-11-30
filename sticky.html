@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>스티커 메모</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bg: #FAFAF8; --card: #F1F0EC; --line: #E4E2DA; --line-strong: #D5D2C6;
+    --ink: #232220; --ink-soft: #55534C; --muted: #948F80; --accent: #2E6FD9;
+    --danger: #C0392B; --done: #A9A498;
+  }
+  body {
+    margin: 0; font-family: 'Pretendard', -apple-system, sans-serif;
+    background: var(--bg); color: var(--ink); height: 100vh; overflow: hidden;
+    display: flex; flex-direction: column; user-select: none; font-size: 12px;
+  }
+  #head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; -webkit-app-region: drag; flex-shrink: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #head-nav { display: flex; align-items: center; gap: 6px; -webkit-app-region: no-drag; }
+  #head-nav span { cursor: pointer; color: var(--muted); font-size: 13px; padding: 2px 4px; }
+  #head-nav span:hover { color: var(--ink); }
+  #ym-label { font-weight: 700; font-size: 12.5px; min-width: 68px; text-align: center; }
+  #head-right { display: flex; align-items: center; gap: 2px; -webkit-app-region: no-drag; }
+  #collapse-btn { cursor: pointer; color: var(--muted); font-size: 11px; line-height: 1; padding: 3px 5px; }
+  #collapse-btn:hover { color: var(--ink); }
+  #close-btn { -webkit-app-region: no-drag; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; padding: 2px 4px; }
+  #close-btn:hover { color: var(--ink); }
+
+  #cal { padding: 8px 12px 6px; flex-shrink: 0; }
+  #cal-wd { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 9.5px; color: var(--muted); margin-bottom: 3px; }
+  #cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; }
+  .cal-day-cell {
+    text-align: center; padding: 4px 0; cursor: pointer; border-radius: 6px; position: relative;
+    color: var(--ink-soft); font-size: 11.5px;
+  }
+  .cal-day-cell:hover { background: var(--card); }
+  .cal-day-cell.other { color: var(--line-strong); pointer-events: none; }
+  .cal-day-cell.today { font-weight: 700; color: var(--accent); }
+  .cal-day-cell.selected { background: var(--ink); color: #fff; font-weight: 700; }
+  .cal-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--accent); margin: 2px auto 0; }
+  .cal-day-cell.selected .cal-dot { background: #fff; opacity: .8; }
+
+  #body { flex: 1; overflow-y: auto; padding: 4px 12px 12px; user-select: text; }
+  .section-title { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: var(--muted); margin: 6px 0; text-transform: uppercase; }
+  .entry-card { background: var(--card); border-radius: 8px; padding: 8px 9px; margin-bottom: 6px; }
+  .entry-top { display: flex; align-items: flex-start; gap: 7px; }
+  .entry-chk {
+    width: 15px; height: 15px; border: 1.5px solid var(--line-strong); border-radius: 4px;
+    flex-shrink: 0; margin-top: 1px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: #fff; background: #fff;
+  }
+  .entry-chk.done { background: var(--ink); border-color: var(--ink); }
+  .entry-body { flex: 1; min-width: 0; }
+  .entry-title { font-weight: 700; font-size: 12px; color: var(--ink); }
+  .entry-card.done .entry-title { color: var(--done); text-decoration: line-through; font-weight: 400; }
+  .entry-proj { font-size: 10.5px; color: var(--accent); margin-top: 2px; }
+  .entry-content { margin-top: 3px; line-height: 1.5; color: var(--ink-soft); white-space: pre-wrap; }
+  .entry-actions { display: flex; gap: 7px; flex-shrink: 0; padding-top: 1px; }
+  .entry-actions span { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .entry-actions span:hover { color: var(--ink); }
+  .entry-actions .del:hover { color: var(--danger); }
+  .empty { font-size: 11px; color: var(--muted); padding: 8px 0; }
+  .add-toggle {
+    display: inline-block; font-size: 11px; color: var(--muted); cursor: pointer;
+    margin: 2px 0 8px; border-bottom: 1px solid transparent;
+  }
+  .add-toggle:hover { color: var(--ink); border-color: var(--ink); }
+  #add-form select { width: 100%; }
+  #a-text { min-height: 64px; }
+  .proj-picker { position: relative; }
+  .proj-picker-input { width: 100%; }
+  .proj-picker-list {
+    position: absolute; top: calc(100% + 3px); left: 0; right: 0; z-index: 20;
+    background: #fff; border: 1px solid var(--line-strong); border-radius: 6px;
+    max-height: 150px; overflow-y: auto; box-shadow: 0 6px 16px rgba(0,0,0,.08);
+  }
+  .proj-picker-item { padding: 6px 9px; cursor: pointer; font-size: 12px; }
+  .proj-picker-item:hover, .proj-picker-item.sel { background: var(--card); }
+  .proj-picker-empty { padding: 8px 9px; font-size: 11.5px; color: var(--muted); }
+
+  .edit-form { display: flex; flex-direction: column; gap: 6px; }
+  .edit-form .row { display: flex; gap: 6px; }
+  .edit-form input[type="date"] { flex: 1; min-width: 0; font-family: inherit; }
+  .edit-form input[type="text"], .edit-form textarea { width: 100%; }
+  .edit-row { display: flex; justify-content: flex-end; gap: 6px; }
+
+  select, textarea, input {
+    -webkit-app-region: no-drag; border: 1px solid var(--line-strong); border-radius: 6px;
+    background: #fff; font-size: 12px; padding: 6px 7px; font-family: inherit; color: var(--ink);
+  }
+  select:focus, textarea:focus, input:focus { outline: none; border-color: var(--ink); }
+  textarea { resize: vertical; line-height: 1.5; display: block; min-height: 44px; }
+  button {
+    -webkit-app-region: no-drag; border: none; border-radius: 6px; cursor: pointer;
+    font-family: inherit; font-size: 12px;
+  }
+  .btn-ghost { background: transparent; color: var(--muted); padding: 5px 10px; }
+  .btn-ghost:hover { color: var(--ink); }
+  .btn-small-primary { background: var(--ink); color: #fff; padding: 5px 12px; font-weight: 700; }
+
+  #confirm-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.25);
+    align-items: center; justify-content: center; z-index: 50;
+  }
+  #confirm-bg.show { display: flex; }
+  #confirm-box { background: #fff; border-radius: 10px; padding: 16px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  #confirm-msg { font-size: 12px; line-height: 1.6; margin-bottom: 12px; color: var(--ink); }
+  #confirm-actions { display: flex; justify-content: flex-end; gap: 6px; }
+
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+</style>
+</head>
+<body>
+  <div id="head">
+    <div id="head-nav">
+      <span id="ym-prev">‹</span>
+      <span id="ym-label"></span>
+      <span id="ym-next">›</span>
+    </div>
+    <div id="head-right">
+      <span id="collapse-btn" title="접기">▾</span>
+      <span id="close-btn" title="닫기">✕</span>
+    </div>
+  </div>
+
+  <div id="cal">
+    <div id="cal-wd">
+      <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+    </div>
+    <div id="cal-grid"></div>
+  </div>
+
+  <div id="body">
+    <div class="section-title" id="entries-title"></div>
+    <div id="entries-list"></div>
+    <span class="add-toggle" id="add-toggle">+ 일정 추가</span>
+    <div class="entry-card edit-form" id="add-form" style="display:none">
+      <div class="proj-picker" id="a-proj-picker">
+        <input type="text" class="proj-picker-input" id="a-proj-input" placeholder="프로젝트 검색" autocomplete="off">
+        <div class="proj-picker-list" id="a-proj-list"></div>
+      </div>
+      <textarea id="a-text" placeholder="Ctrl+Enter로 저장"></textarea>
+      <div class="edit-row">
+        <button class="btn-ghost" id="a-cancel">취소</button>
+        <button class="btn-small-primary" id="a-save">추가</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm-bg">
+    <div id="confirm-box">
+      <div id="confirm-msg"></div>
+      <div id="confirm-actions">
+        <button class="btn-ghost" id="confirm-cancel">취소</button>
+        <button class="btn-small-primary" id="confirm-ok">삭제</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dstr = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const todayStr = () => dstr(new Date());
+
+let data = { projects: [], schedules: [], memos: [], members: [], worklogs: [], currentUserId: null };
+let calYM = null;
+let selectedDate = todayStr();
+let editingId = null;
+let addFormOpen = false;
+
+function currentUserName() {
+  return data.members.find(m => m.id === data.currentUserId)?.name || null;
+}
+function scheduleVisibleToMe(s) {
+  return !s.isPersonal || s.author === currentUserName();
+}
+function showConfirm(msg) {
+  return new Promise((resolve) => {
+    $('#confirm-msg').textContent = msg;
+    $('#confirm-bg').classList.add('show');
+    const finish = (v) => { $('#confirm-bg').classList.remove('show'); resolve(v); };
+    $('#confirm-ok').onclick = () => finish(true);
+    $('#confirm-cancel').onclick = () => finish(false);
+  });
+}
+
+async function loadAndRender() {
+  data = await window.api.load();
+  data.schedules = data.schedules || [];
+  if (!calYM) { const n = new Date(); calYM = { y: n.getFullYear(), m: n.getMonth() }; }
+  render();
+}
+
+function myVisibleSchedules() {
+  const projMap = {};
+  data.projects.forEach(p => projMap[p.id] = p);
+  return data.schedules.filter(s => {
+    const p = projMap[s.projectId];
+    if (!p) return false;
+    return scheduleVisibleToMe(s);
+  });
+}
+function schedulesOnDate(list, ds) {
+  return list.filter(s => s.date <= ds && ds <= (s.endDate || s.date));
+}
+
+function render() {
+  const { y, m } = calYM;
+  $('#ym-label').textContent = `${y}.${String(m + 1).padStart(2, '0')}`;
+
+  const first = new Date(y, m, 1);
+  const gridStart = new Date(y, m, 1 - first.getDay());
+  const allSched = myVisibleSchedules();
+  const today = todayStr();
+
+  let cellsHtml = '';
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(gridStart); d.setDate(gridStart.getDate() + i);
+    const ds = dstr(d);
+    const other = d.getMonth() !== m;
+    if (other && (i < 7 || i >= 35)) { cellsHtml += `<div></div>`; continue; }
+    const cls = ['cal-day-cell'];
+    if (other) cls.push('other');
+    if (ds === today) cls.push('today');
+    if (ds === selectedDate) cls.push('selected');
+    const hasSched = schedulesOnDate(allSched, ds).length > 0;
+    cellsHtml += `<div class="${cls.join(' ')}" data-date="${ds}">${d.getDate()}${hasSched ? '<div class="cal-dot"></div>' : ''}</div>`;
+  }
+  $('#cal-grid').innerHTML = cellsHtml;
+  document.querySelectorAll('.cal-day-cell:not(.other)').forEach(el => {
+    el.onclick = () => { selectedDate = el.dataset.date; editingId = null; addFormOpen = false; render(); };
+  });
+
+  const projMap = {};
+  data.projects.forEach(p => projMap[p.id] = p);
+
+  const [, sm, sd] = selectedDate.split('-').map(Number);
+  $('#entries-title').textContent = `${sm}월 ${sd}일 일정`;
+
+  const dayItems = schedulesOnDate(allSched, selectedDate)
+    .sort((a, b) => a.done - b.done || a.date.localeCompare(b.date));
+
+  $('#entries-list').innerHTML = dayItems.length ? dayItems.map(s => {
+    if (editingId === s.id) {
+      return `<div class="entry-card edit-form" data-id="${s.id}">
+        <input type="text" class="e-title" value="${esc(s.title)}" placeholder="일정 제목">
+        <div class="row">
+          <input type="date" class="e-date" value="${s.date}">
+          <input type="date" class="e-end" value="${s.endDate || ''}">
+        </div>
+        <textarea class="e-content" placeholder="상세 내용 (선택)">${esc(s.content || '')}</textarea>
+        <div class="edit-row">
+          <button class="btn-ghost e-cancel">취소</button>
+          <button class="btn-small-primary e-save">저장</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="entry-card ${s.done ? 'done' : ''}" data-id="${s.id}">
+      <div class="entry-top">
+        <div class="entry-chk ${s.done ? 'done' : ''}" title="완료 처리">${s.done ? '✓' : ''}</div>
+        <div class="entry-body">
+          <div class="entry-title">${esc(s.title)}</div>
+          <div class="entry-proj">${esc(projMap[s.projectId]?.name || '(삭제된 프로젝트)')}</div>
+          ${s.content ? `<div class="entry-content">${esc(s.content)}</div>` : ''}
+        </div>
+        <div class="entry-actions">
+          <span class="edit" title="수정">✎</span>
+          <span class="del" title="삭제">×</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('') : `<div class="empty">이 날짜에 일정이 없습니다.</div>`;
+
+  document.querySelectorAll('.entry-card:not(.edit-form) .entry-chk').forEach(el => {
+    el.onclick = async () => {
+      const id = el.closest('.entry-card').dataset.id;
+      data = await window.api.load();
+      const s = (data.schedules || []).find(x => x.id === id);
+      if (s) s.done = !s.done;
+      await window.api.save(data);
+      render();
+    };
+  });
+  document.querySelectorAll('.entry-card:not(.edit-form) .edit').forEach(el => {
+    el.onclick = () => { editingId = el.closest('.entry-card').dataset.id; addFormOpen = false; render(); };
+  });
+  document.querySelectorAll('.entry-card:not(.edit-form) .del').forEach(el => {
+    el.onclick = async () => {
+      const id = el.closest('.entry-card').dataset.id;
+      const s = data.schedules.find(x => x.id === id);
+      if (!(await showConfirm(`"${s?.title || ''}" 일정을 삭제할까요?`))) return;
+      data = await window.api.load();
+      data.schedules = (data.schedules || []).filter(x => x.id !== id);
+      await window.api.save(data);
+      render();
+    };
+  });
+  const editForm = document.querySelector('#entries-list .entry-card.edit-form');
+  if (editForm) {
+    editForm.querySelector('.e-cancel').onclick = () => { editingId = null; render(); };
+    editForm.querySelector('.e-save').onclick = async () => {
+      const newTitle = editForm.querySelector('.e-title').value.trim();
+      const newDate = editForm.querySelector('.e-date').value;
+      const newEnd = editForm.querySelector('.e-end').value;
+      const newContent = editForm.querySelector('.e-content').value.trim();
+      if (!newTitle || !newDate) return;
+      if (newEnd && newEnd < newDate) return;
+      data = await window.api.load();
+      const s = (data.schedules || []).find(x => x.id === editingId);
+      if (s) {
+        s.title = newTitle; s.date = newDate; s.content = newContent;
+        if (newEnd && newEnd !== newDate) s.endDate = newEnd; else delete s.endDate;
+      }
+      await window.api.save(data);
+      editingId = null;
+      render();
+    };
+  }
+
+  /* 일정 추가 (빠른 입력: 프로젝트 검색 + 텍스트만) */
+  const activeProjects = data.projects.filter(p => p.status !== '완료').sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  $('#add-form').style.display = addFormOpen ? '' : 'none';
+  $('#add-toggle').style.display = addFormOpen ? 'none' : '';
+  $('#add-toggle').onclick = () => {
+    addFormOpen = true; editingId = null;
+    $('#a-text').value = '';
+    $('#add-form').style.display = '';
+    $('#add-toggle').style.display = 'none';
+    bindProjPicker('a-proj', activeProjects);
+    $('#a-text').focus();
+  };
+  if (addFormOpen) bindProjPicker('a-proj', activeProjects);
+  $('#a-cancel').onclick = () => { addFormOpen = false; render(); };
+  const doAddQuick = async () => {
+    const pid = $('#a-proj-input').dataset.selectedId;
+    const text = $('#a-text').value.trim();
+    if (!pid || !text) return;
+    data = await window.api.load();
+    data.schedules = data.schedules || [];
+    data.schedules.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      projectId: pid, date: selectedDate, title: text, content: '', done: false, author: currentUserName()
+    });
+    await window.api.save(data);
+    addFormOpen = false;
+    render();
+  };
+  $('#a-save').onclick = doAddQuick;
+  const addTextEl = document.getElementById('a-text');
+  if (addTextEl) addTextEl.onkeydown = (e) => { if (e.key === 'Enter' && e.ctrlKey) doAddQuick(); };
+}
+
+function bindProjPicker(prefix, projects) {
+  const input = document.getElementById(prefix + '-input');
+  const list = document.getElementById(prefix + '-list');
+  if (!input) return;
+  input.dataset.selectedId = projects[0]?.id || '';
+  input.value = projects[0]?.name || '';
+
+  function renderList(filter) {
+    const q = (filter || '').toLowerCase();
+    const filtered = projects.filter(p => p.name.toLowerCase().includes(q));
+    list.innerHTML = filtered.length
+      ? filtered.map(p => `<div class="proj-picker-item ${p.id === input.dataset.selectedId ? 'sel' : ''}" data-id="${p.id}">${esc(p.name)}</div>`).join('')
+      : `<div class="proj-picker-empty">검색 결과 없음</div>`;
+    list.querySelectorAll('.proj-picker-item').forEach(el => {
+      el.onmousedown = (e) => {
+        e.preventDefault();
+        input.dataset.selectedId = el.dataset.id;
+        input.value = el.textContent;
+        list.style.display = 'none';
+      };
+    });
+  }
+  input.oninput = () => { input.dataset.selectedId = ''; renderList(input.value); list.style.display = ''; };
+  input.onfocus = () => { renderList(''); list.style.display = ''; input.select(); };
+  input.onblur = () => { setTimeout(() => { list.style.display = 'none'; }, 120); };
+}
+
+$('#ym-prev').onclick = () => { calYM.m--; if (calYM.m < 0) { calYM.m = 11; calYM.y--; } render(); };
+$('#ym-next').onclick = () => { calYM.m++; if (calYM.m > 11) { calYM.m = 0; calYM.y++; } render(); };
+$('#close-btn').onclick = () => window.close();
+$('#collapse-btn').onclick = async () => {
+  const collapsed = await window.api.toggleStickyCollapse();
+  $('#collapse-btn').textContent = collapsed ? '▸' : '▾';
+  $('#collapse-btn').title = collapsed ? '펼치기' : '접기';
+};
+
+window.addEventListener('focus', loadAndRender);
+if (window.api.onDataChanged) window.api.onDataChanged(() => { const a = document.activeElement; if (!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) loadAndRender(); });
+loadAndRender();
+setInterval(loadAndRender, 60000);
+</script>
+</body>
+</html>
