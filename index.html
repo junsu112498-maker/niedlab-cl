@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17181B">
 <title>PROJECT LOG</title>
 <script>try{if(localStorage.getItem('plog-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -669,6 +671,7 @@
   .d2-row:hover { background: var(--soft); }
   .d2-bar { width: 4px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }
   .d2-main { flex: 1; min-width: 0; }
+  .d2-grid > section { min-width: 0; }
   .d2-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .d2-sub { font-size: 11px; color: var(--gray); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .d2-row.late .d2-title { color: var(--red); }
@@ -703,7 +706,7 @@
     #main-scroll.home-fixed { overflow-y: auto; display: block; }
     #main-scroll.home-fixed .d2-scroll { overflow: visible; }
   }
-  @media (max-width: 800px) { .d2-grid { grid-template-columns: 1fr; } .d2-kpis { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 800px) { .d2-grid { grid-template-columns: minmax(0, 1fr); } .d2-kpis { grid-template-columns: repeat(2, 1fr); } }
 
   /* 캘린더 */
   .cal-cell { min-height: 118px; transition: background .12s; }
@@ -718,6 +721,51 @@
   .cal-ev.late { border-left-color: var(--red); background: var(--red-soft); color: var(--red); }
   .cal-ev.done { border-left-color: var(--done-bd); background: var(--done-bg); }
   .cal-bar { border-radius: 5px; }
+
+
+  /* ================= 폰 화면 (웹 버전) ================= */
+  @media (max-width: 760px) {
+    html.web { -webkit-text-size-adjust: 100%; }
+    html.web body { font-size: 14px; }
+    html.web input, html.web textarea, html.web select { font-size: 16px; } /* iOS 포커스 시 자동 확대 방지 */
+    html.web #topbar { padding: 8px 10px; gap: 6px; }
+    html.web #topbar .logo { margin-right: 0; flex: 1 0 100%; }
+    html.web #topbar .logo img { height: 18px; }
+    html.web #topbar .btn { padding: 8px 12px; font-size: 13px; }
+    html.web #topbar #btn-user { margin-left: auto; }
+    html.web #sidebar { display: none !important; }            /* 폰에선 목록 대신 홈 카드/검색(🔍)으로 이동 */
+    html.web #body { flex-direction: column; }
+    html.web .main-inner { padding: 14px 14px 90px !important; }
+    html.web .d2-hello { font-size: 20px; }
+    html.web .d2-kpis { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    html.web .d2-kpi { padding: 12px 14px; } html.web .d2-kpi .n { font-size: 24px; }
+    html.web .d2-grid { grid-template-columns: 1fr; gap: 24px; }
+    html.web .d2-row { padding: 11px 8px; }
+    html.web .d2-av .av:nth-child(n+2) { display: none; }
+    html.web .cal-head { gap: 6px; flex-wrap: wrap; }
+    html.web #cal-export { display: none; }   /* 폰에선 PDF 내보내기 불가 */
+    html.web .cal-nav { flex-wrap: wrap; }
+    html.web .cal-title { font-size: 18px; }
+    html.web .cal-cell { min-height: 74px; padding: 3px 3px; }
+    html.web .cal-day-row .hol-name, html.web .cal-day-row .family-name { display: none; }
+    html.web .cal-ev { padding: 2px 3px; font-size: 10px; border-left-width: 2px; }
+    html.web .cal-ev .ev-av { display: none; }
+    html.web .cal-ev .ev-label { -webkit-line-clamp: 2; }
+    html.web .cal-bar { font-size: 10px; }
+    html.web .cal-legend { display: none; }
+    html.web .cal-tab { padding: 7px 11px; }
+    html.web #more-pop { right: -4px; }
+    html.web #presence-pop { right: 0; max-width: 90vw; }
+    html.web .proj-head, html.web .proj-title-row { flex-wrap: wrap; }
+    html.web input[type="date"] { min-width: 0; }
+    html.web .add-row { flex-wrap: wrap; row-gap: 8px; }
+    html.web .add-row input[type="date"] { width: auto; flex: 1 1 38%; min-width: 0; font-size: 14px; }
+    html.web .add-row .tilde { flex: 0 0 auto; }
+    html.web .add-row input.f-title { flex: 1 1 100%; order: 3; }
+    html.web .add-row .personal-chk { order: 4; }
+    html.web .add-row .btn { order: 5; margin-left: auto; }
+    html.web .sch-item { gap: 8px; }
+  }
 
   /* ---------- 웹(폰) 버전 ---------- */
   .web .app-win-controls, .web .win-controls-row, .web #btn-pin, .web #btn-sticky, .web #btn-folder, .web #btn-import { display: none !important; }
@@ -1279,7 +1327,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.4.2';
+const APP_VERSION = '1.4.3';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
