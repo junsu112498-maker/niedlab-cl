@@ -195,6 +195,11 @@ function cmpVer(a, b) { // a>b 이면 양수
   for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
   return 0;
 }
+function updateInfoText() {
+  let bundled = '?';
+  try { bundled = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'package.json'), 'utf-8')).version; } catch (e) {}
+  return `설치된 앱 버전: ${bundled}\n내려받은 화면 버전: ${readText(path.join(uiDir(), 'version.txt')) || '없음'}\n실행 중인 파일: ${__dirname === APP_DIR ? '설치된 원본' : '내려받은 새 버전'}\n제외된 버전: ${readText(path.join(app.getPath('userData'), 'ui-bad.txt')) || '없음'}\n서버 주소: ${UPDATE_BASE_URL || '(비어 있음)'}\n\n마지막 확인 결과: ${lastUpdateMsg}`;
+}
 function currentVersion() {
   let bundled = '0';
   try { bundled = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'package.json'), 'utf-8')).version; } catch (e) {}
@@ -215,15 +220,17 @@ function httpGet(url, redirects = 3) { // Buffer 반환
   });
 }
 let updating = false;
+let lastUpdateMsg = '아직 확인 전';
 async function checkForUpdate() {
-  if (!UPDATE_BASE_URL || updating) return false;
+  if (!UPDATE_BASE_URL) { lastUpdateMsg = '업데이트 주소(update-config.json)가 비어 있어요'; return false; }
+  if (updating) return false;
   updating = true;
   const stage = path.join(app.getPath('userData'), 'ui.new');
   try {
     const man = JSON.parse((await httpGet(UPDATE_BASE_URL + 'update.json?t=' + Date.now())).toString('utf-8'));
-    if (!man || !man.version || !Array.isArray(man.files) || !man.files.includes('main.js') || !man.files.includes('index.html')) return false;
-    if (cmpVer(man.version, currentVersion()) <= 0) return false;
-    if (readText(path.join(app.getPath('userData'), 'ui-bad.txt')) === man.version) return false; // 전에 실행 실패한 버전
+    if (!man || !man.version || !Array.isArray(man.files) || !man.files.includes('main.js') || !man.files.includes('index.html')) { lastUpdateMsg = 'update.json 형식이 올바르지 않아요'; return false; }
+    if (cmpVer(man.version, currentVersion()) <= 0) { lastUpdateMsg = `최신 버전이에요 (서버 ${man.version})`; return false; }
+    if (readText(path.join(app.getPath('userData'), 'ui-bad.txt')) === man.version) { lastUpdateMsg = `서버 버전 ${man.version}은 전에 실행에 실패해서 건너뛰었어요. 더 높은 버전으로 올려주세요`; return false; } // 전에 실행 실패한 버전
     fs.rmSync(stage, { recursive: true, force: true });
     fs.mkdirSync(stage, { recursive: true });
     for (const name of man.files) {
@@ -242,16 +249,26 @@ async function checkForUpdate() {
     fs.mkdirSync(uiDir(), { recursive: true });
     for (const name of fs.readdirSync(stage)) fs.copyFileSync(path.join(stage, name), path.join(uiDir(), name));
     fs.writeFileSync(path.join(uiDir(), 'version.txt'), man.version); // 마지막에 기록 = 완료 표시
+    lastUpdateMsg = `새 버전 ${man.version}을 받았어요. 다시 시작하면 적용돼요`;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update:ready');
     return true;
   } catch (e) {
+    lastUpdateMsg = '업데이트 확인 실패: ' + (e && e.message || e);
     return false; // 인터넷 안 되거나 파일 이상 → 조용히 무시, 현재 버전 계속 사용
   } finally {
     try { fs.rmSync(stage, { recursive: true, force: true }); } catch (e) {}
     updating = false;
   }
 }
-ipcMain.handle('app:relaunch', () => { app.relaunch(); app.exit(0); });
+function relaunchApp() {
+  // app.exit() 는 will-quit 를 거치지 않아서 '시작 중' 표시(.booting)가 남고, 다음 실행 때 '비정상 종료'로 오인해
+  // 방금 받은 새 버전을 버리게 됨 → 직접 지우고 재시작. 잠금도 풀어야 새로 뜨는 앱이 바로 시작됨.
+  try { fs.unlinkSync(path.join(uiDir(), '.booting')); } catch (e) {}
+  try { app.releaseSingleInstanceLock(); } catch (e) {}
+  app.relaunch();
+  app.exit(0);
+}
+ipcMain.handle('app:relaunch', () => relaunchApp());
 
 // ---- 프로젝트 폴더 선택 / 탐색기로 열기 ----
 ipcMain.handle('folder:pick', async () => {
@@ -403,6 +420,14 @@ function createTray() {
       checked: app.getLoginItemSettings().openAtLogin,
       enabled: app.isPackaged,
       click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked, args: ['--hidden'] })
+    },
+    {
+      label: '업데이트 확인 / 정보',
+      click: async () => {
+        await checkForUpdate();
+        const r = await dialog.showMessageBox({ type: 'info', title: '업데이트', message: '업데이트 상태', detail: updateInfoText(), buttons: lastUpdateMsg.startsWith('새 버전') ? ['지금 다시 시작', '나중에'] : ['확인'] });
+        if (lastUpdateMsg.startsWith('새 버전') && r.response === 0) relaunchApp();
+      }
     },
     { type: 'separator' },
     {
