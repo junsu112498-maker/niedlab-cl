@@ -451,8 +451,8 @@ function createWindow() {
     height: bounds?.height || 840,
     x: bounds?.x,
     y: bounds?.y,
-    minWidth: 980,
-    minHeight: 640,
+    minWidth: 760,
+    minHeight: 560,
     backgroundColor: '#FFFFFF',
     show: !process.argv.includes('--hidden'), // 윈도우 시작 시 자동 실행이면 트레이로만 시작
     frame: false,

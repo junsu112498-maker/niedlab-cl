@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
   load: () => ipcRenderer.invoke('data:load'),
@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   onUpdateReady: (cb) => ipcRenderer.on('update:ready', () => cb()),
   relaunchApp: () => ipcRenderer.invoke('app:relaunch'),
   notify: (title, body) => ipcRenderer.invoke('notify:show', title, body),
+  setZoom: (f) => { try { webFrame.setZoomFactor(Number(f) || 1); } catch (e) {} },
   pickExcel: () => ipcRenderer.invoke('excel:pick'),
   pickFolder: () => ipcRenderer.invoke('folder:pick'),
   openFolderPath: (folderPath) => ipcRenderer.invoke('folder:open', folderPath),
