@@ -511,3 +511,4 @@ app.on('window-all-closed', () => {
   // 트레이 상주 앱이므로 창이 다 닫혀도(=숨겨져도) 종료하지 않음.
   // 실제 종료는 isQuitting 플래그를 탄 app.quit()에서만 발생.
 });
+// release 1.3.1
