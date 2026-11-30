@@ -601,6 +601,87 @@
   #topbar .logo span { white-space: nowrap; }
   @media (max-width: 1100px) { #topbar { padding: 0 12px; gap: 5px; } #topbar .btn { padding-left: 9px; padding-right: 9px; } #topbar .logo span { display: none; } }
 
+
+  /* ================= v1.4 UI 개편 ================= */
+  :root { --radius: 8px; --soft: #F5F6F8; --accent: #111; }
+  #topbar { height: 54px; }
+  #topbar .btn:not(.ghost) { border-radius: var(--radius); }
+  #topbar .btn.ghost { border-radius: var(--radius); }
+  #topbar .btn.ghost:hover { background: var(--hover); }
+  .btn { border-radius: var(--radius); }
+  #more-wrap { position: relative; -webkit-app-region: no-drag; }
+  #btn-more { font-size: 18px; line-height: 1; padding: 4px 10px; letter-spacing: 1px; }
+  #more-pop { display: none; position: absolute; right: 0; top: 40px; z-index: 900; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.14); padding: 6px; min-width: 190px; }
+  #more-pop.open { display: block; }
+  #more-pop .btn { display: block; width: 100%; text-align: left; padding: 9px 12px; color: var(--ink); white-space: nowrap; }
+  #more-pop .btn.active { background: var(--ink); color: #fff; }
+  #more-pop #btn-pin, #more-pop #btn-user { font-size: 13px; }
+
+  /* 사이드바 */
+  #sidebar .proj-item { border-radius: var(--radius); }
+  .p-dday { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--gray); margin-left: auto; padding-left: 6px; flex-shrink: 0; align-self: center; }
+  .p-dday.soon { color: #D97706; } .p-dday.late { color: var(--red); }
+
+  /* 홈 */
+  .dash2 { max-width: 1060px; }
+  .d2-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+  .d2-date { font-size: 12px; color: var(--gray); letter-spacing: .08em; font-weight: 700; }
+  .d2-hello { font-size: 24px; font-weight: 800; margin-top: 4px; letter-spacing: -.01em; }
+  .d2-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 26px; }
+  .d2-kpi { background: var(--soft); border-radius: 12px; padding: 14px 16px; }
+  .d2-kpi .n { font-family: var(--mono); font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .d2-kpi .l { font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
+  .d2-kpi.red { background: #FDECEC; } .d2-kpi.red .n { color: var(--red); }
+  .d2-kpi.dark { background: var(--ink); color: #fff; } .d2-kpi.dark .l { color: #ccc; }
+  .d2-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .d2-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .d2-sec-head h3 { font-size: 15px; font-weight: 800; }
+  .seg { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; }
+  .seg button { font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; color: var(--gray); }
+  .seg button.on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .d2-group { margin-bottom: 18px; }
+  .d2-group-label { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--gray); margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .d2-group-label.red { color: var(--red); }
+  .d2-group-label .c { font-family: var(--mono); background: var(--soft); border-radius: 999px; padding: 1px 7px; font-size: 10px; }
+  .d2-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; cursor: pointer; }
+  .d2-row:hover { background: var(--soft); }
+  .d2-bar { width: 4px; align-self: stretch; border-radius: 2px; flex-shrink: 0; }
+  .d2-main { flex: 1; min-width: 0; }
+  .d2-title { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d2-sub { font-size: 11px; color: var(--gray); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .d2-row.late .d2-title { color: var(--red); }
+  .d2-av { display: inline-flex; gap: 4px; margin-left: auto; flex-shrink: 0; }
+  .av { height: 20px; padding: 0 8px; border-radius: 999px; background: #EEF0F5; color: #444; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; }
+  .av.more { padding: 0 6px; color: var(--gray); }
+  .d2-row .dash-dday { border-radius: 6px; }
+  .d2-empty { font-size: 13px; color: var(--gray-light); padding: 26px 0; text-align: center; background: var(--soft); border-radius: 12px; }
+  .d2-card { border: 1px solid var(--line); border-radius: 12px; padding: 13px 15px; margin-bottom: 10px; cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+  .d2-card:hover { border-color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.07); }
+  .d2-card .top { display: flex; align-items: center; gap: 8px; }
+  .d2-card .nm { font-size: 14px; font-weight: 800; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .d2-card .sub { font-size: 11px; color: var(--gray); margin: 4px 0 8px; }
+  .d2-card .next { font-size: 11px; color: var(--ink-soft); margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); display: flex; gap: 6px; }
+  .d2-card .next b { font-weight: 700; }
+  .d2-chips { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .d2-chip { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--soft); color: var(--ink-soft); }
+  .d2-chip.on { background: var(--ink); color: #fff; }
+  @media (max-width: 1000px) { .d2-grid { grid-template-columns: 1fr; } .d2-kpis { grid-template-columns: repeat(2, 1fr); } }
+
+  /* 캘린더 */
+  .cal-cell { min-height: 118px; transition: background .12s; }
+  .cal-cell:hover { background: #FAFAFC; }
+  .cal-cell.today { background: #F3F6FF; box-shadow: inset 0 2px 0 var(--blue); }
+  .cal-cell.today .cal-day { background: var(--blue); border-radius: 999px; padding: 1px 7px; }
+  .cal-ev { border-radius: 5px; padding: 3px 6px; margin-top: 3px; border-left: 3px solid var(--c, #888); background: var(--bg-c, #F1F1F1); align-items: center; flex-wrap: wrap; row-gap: 0; }
+  .cal-ev .dot { display: none; }
+  .cal-ev:hover { text-decoration: none; filter: brightness(.95); }
+  .cal-ev .ev-label { font-weight: 600; -webkit-line-clamp: 2; flex: 1 1 100%; }
+  .cal-ev .ev-av { flex: 1 1 100%; font-size: 10px; font-weight: 600; color: var(--gray); padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-ev.late { border-left-color: var(--red); background: #FDECEC; color: var(--red); }
+  .cal-ev.done { border-left-color: #D5D5D5; background: #F4F4F4; }
+  .cal-bar { border-radius: 5px; }
+
   /* ---------- 웹(폰) 버전 ---------- */
   .web .app-win-controls, .web .win-controls-row, .web #btn-pin, .web #btn-sticky, .web #btn-folder, .web #btn-import { display: none !important; }
   .web #topbar { -webkit-app-region: no-drag; }
@@ -721,12 +802,15 @@
     <button class="btn" id="btn-cal">캘린더</button>
     <button class="btn" id="btn-worklog">업무일지</button>
     <button class="btn primary" id="btn-new">+ 새 프로젝트</button>
-    <button class="btn ghost" id="btn-import" title="엑셀 현황표에서 프로젝트/일정 가져오기">엑셀 가져오기</button>
-    <button class="btn ghost" id="btn-folder" title="데이터 파일 위치 열기">데이터</button>
     <button class="btn ghost" id="btn-search-all" title="전체 검색 (Ctrl+K)">🔍</button>
-    <button class="btn ghost" id="btn-pin" title="항상 위">📌</button>
-    <button class="btn ghost" id="btn-notify" title="새 일정/프로젝트 알림 켜기/끄기">🔔</button>
-    <button class="btn ghost" id="btn-sticky" title="스티커 메모 열기/닫기">🗒️</button>
+    <span id="more-wrap"><button class="btn ghost" id="btn-more" title="더보기">⋯</button>
+      <div id="more-pop">
+        <button class="btn ghost" id="btn-import" title="엑셀 현황표에서 프로젝트/일정 가져오기">📥 엑셀 가져오기</button>
+        <button class="btn ghost" id="btn-folder" title="데이터 파일 위치 열기">📂 데이터 폴더</button>
+        <button class="btn ghost" id="btn-pin" title="항상 위">📌 항상 위에 두기</button>
+        <button class="btn ghost" id="btn-notify" title="알림">🔔 새 일정 알림</button>
+        <button class="btn ghost" id="btn-sticky" title="스티커 메모 열기/닫기">🗒️ 스티커 메모</button>
+      </div></span>
     <span id="presence-wrap"><button class="btn ghost" id="btn-presence" title="지금 접속 중인 사람" style="display:none"></button><div id="presence-pop"></div></span>
     <span id="cloud-status" class="cloud-off" title=""></span>
     <button class="btn ghost" id="btn-user" title="사용자 전환"></button>
@@ -1157,7 +1241,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.3.5';
+const APP_VERSION = '1.4.0';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1498,13 +1582,15 @@ function renderSidebar() {
     }
     for (const p of items) {
       const sub = [p.company, p.scale].filter(Boolean).join(' · ');
+      const nx = (() => { let best = null; for (const x of data.schedules) { if (x.projectId !== p.id || x.done) continue; const d = x.endDate || x.date; if (d && (!best || d < best)) best = d; } return best; })();
+      const ddHtml = (nx && p.status !== '완료') ? (() => { const t = todayStr(); const cls = nx < t ? 'late' : (nx <= (()=>{const d=new Date(t+'T00:00:00');d.setDate(d.getDate()+3);return dstr(d);})() ? 'soon' : ''); return `<span class="p-dday ${cls}">${ddayLabel(nx)}</span>`; })() : '';
       html += `
         <div class="proj-item ${sel === p.id && view === 'project' ? 'sel' : ''} ${p.status === '완료' ? 'status-done' : ''}" data-id="${p.id}">
           <div class="dot" style="background:${p.color}"></div>
           <div class="p-body">
             <div class="p-name">${esc(p.name)}</div>
             ${sub ? `<div class="p-sub">${esc(sub)}</div>` : ''}
-          </div>
+          </div>${ddHtml}
         </div>`;
     }
   }
@@ -1616,85 +1702,103 @@ function projectCardsHTML(list) {
   }).join('');
 }
 
+let dashSchedScope = 'mine', dashProjScope = 'mine';
+const initials = (n) => String(n || '').split(' ')[0]; // 직급 빼고 이름만 (예: 방준수)
+function avatarsHTML(s) {
+  const a = asgOf(s); if (!a.length) return '';
+  return `<span class="d2-av" title="담당 ${esc(asgText(s))}">${a.slice(0, 2).map(n => `<span class="av">${esc(initials(n))}</span>`).join('')}${a.length > 2 ? `<span class="av more">+${a.length - 2}</span>` : ''}</span>`;
+}
+function d2Row({ s, p, due }) {
+  const late = due < todayStr();
+  return `<div class="d2-row ${late ? 'late' : ''}" data-pid="${p.id}">
+    <span class="d2-bar" style="background:${late ? 'var(--red)' : p.color}"></span>
+    <div class="d2-main"><div class="d2-title">${esc(s.title)}${s.isPersonal ? ' <span class="personal-badge">개인</span>' : ''}</div>
+    <div class="d2-sub">${esc(p.name)} · ${fmtDate(s.date)}${isRange(s) ? ' — ' + fmtDate(s.endDate) : ''}</div></div>
+    ${avatarsHTML(s)}<span class="dash-dday ${late ? 'overdue' : ''}">${ddayLabel(due)}</span></div>`;
+}
 function renderDashboard() {
   const counts = { 진행중: 0, 보류: 0, 완료: 0 };
   data.projects.forEach(p => { if (counts[p.status] !== undefined) counts[p.status]++; });
   const me = currentUserName();
   const today = todayStr();
+  const addDays = (n) => { const d = new Date(today + 'T00:00:00'); d.setDate(d.getDate() + n); return dstr(d); };
+  const tmr = addDays(1);
+  const wkEnd = addDays(7 - new Date(today + 'T00:00:00').getDay()); // 이번 주 일요일
+  const mineAll = collectUpcomingSchedules(true, Infinity);
+  const everyAll = collectUpcomingSchedules(false, Infinity);
+  const list = dashSchedScope === 'mine' ? mineAll : everyAll;
+  const groups = [
+    { k: 'late', label: '⚠ 지연', cls: 'red', items: list.filter(x => x.due < today) },
+    { k: 'today', label: '오늘', items: list.filter(x => x.due === today) },
+    { k: 'tmr', label: '내일', items: list.filter(x => x.due === tmr) },
+    { k: 'wk', label: '이번 주', items: list.filter(x => x.due > tmr && x.due <= wkEnd) },
+    { k: 'later', label: '이후', items: list.filter(x => x.due > wkEnd) }
+  ];
+  let shownCnt = 0; const LIMIT = 14;
+  const schedHTML = groups.map(g => {
+    if (!g.items.length) return '';
+    const take = g.items.slice(0, Math.max(0, LIMIT - shownCnt)); shownCnt += take.length;
+    if (!take.length) return '';
+    return `<div class="d2-group"><div class="d2-group-label ${g.cls || ''}">${g.label} <span class="c">${g.items.length}</span></div>${take.map(d2Row).join('')}</div>`;
+  }).join('') || `<div class="d2-empty">${dashSchedScope === 'mine' ? '내게 배정된 예정 일정이 없어요 🎉' : '예정된 일정이 없어요'}</div>`;
+  const moreBtn = list.length > LIMIT ? `<span class="dash-more" data-kind="${dashSchedScope === 'mine' ? 'sched-mine' : 'sched-all'}">더보기 (${list.length})</span>` : '';
 
-  const mySchedRaw = collectUpcomingSchedules(true, Infinity);
-  const allSchedRaw = collectUpcomingSchedules(false, Infinity);
-  // 지연(마감 지남) / 다가오는 일정 분리
-  const myOverdue = mySchedRaw.filter(x => x.due < today);
-  const allOverdue = allSchedRaw.filter(x => x.due < today);
-  const mySchedAll = mySchedRaw.filter(x => x.due >= today);
-  const allSchedAll = allSchedRaw.filter(x => x.due >= today);
-  const myProjAll = collectProjectCards(true, Infinity);
-  const allProjAll = collectProjectCards(false, Infinity);
-  const moreLink = (kind, total, shown) => total > shown
-    ? `<span class="dash-more" data-kind="${kind}">더보기 (${total})</span>` : '';
+  const projs = collectProjectCards(dashProjScope === 'mine', Infinity)
+    .filter(p => !statusFilter || p.status === statusFilter);
+  const nextOf = (pid) => everyAll.find(x => x.p.id === pid);
+  const projHTML = projs.length ? projs.slice(0, 8).map(p => {
+    const nx = nextOf(p.id);
+    return `<div class="d2-card" data-pid="${p.id}">
+      <div class="top"><span class="dot" style="background:${p.color};width:10px;height:10px;border-radius:3px"></span><span class="nm">${esc(p.name)}</span>
+        ${p.endDate ? `<span class="dash-dday ${p.endDate < today ? 'overdue' : ''}">${ddayLabel(p.endDate)}</span>` : ''}</div>
+      <div class="sub">${esc([p.company, p.scale, (p.assignees || []).map(a => a.name).join(', ')].filter(Boolean).join(' · ') || ' ')}</div>
+      ${progressBarHTML(p.id, true)}
+      ${nx ? `<div class="next"><b>다음</b> ${esc(nx.s.title)} · ${ddayLabel(nx.due)}</div>` : ''}
+    </div>`;
+  }).join('') : `<div class="d2-empty">표시할 프로젝트가 없어요</div>`;
+  const projMore = projs.length > 8 ? `<span class="dash-more" data-kind="${dashProjScope === 'mine' ? 'proj-mine' : 'proj-all'}">더보기 (${projs.length})</span>` : '';
 
-  const overdueSection = (myOverdue.length || allOverdue.length) ? `
-      <div class="dash-section-title overdue-title">⚠ 지연된 일정</div>
-      <div class="dash-cols">
-        <div class="dash-col">
-          <h4>내 일정${me ? ` (${esc(me)})` : ''}</h4>
-          ${myOverdue.length ? scheduleListHTML(myOverdue.slice(0, 5)) : `<div class="dash-empty">지연된 일정이 없습니다.</div>`}
-        </div>
-        <div class="dash-col">
-          <h4>전체 일정</h4>
-          ${allOverdue.length ? scheduleListHTML(allOverdue.slice(0, 5)) : `<div class="dash-empty">지연된 일정이 없습니다.</div>`}
-        </div>
-      </div>` : '';
+  const nToday = mineAll.filter(x => x.due === today).length;
+  const nLate = mineAll.filter(x => x.due < today).length;
+  const nWeek = mineAll.filter(x => x.due >= today && x.due <= wkEnd).length;
+  const dn = new Date(today + 'T00:00:00');
+  const dateLabel = `${dn.getMonth() + 1}월 ${dn.getDate()}일 ${'일월화수목금토'[dn.getDay()]}요일`;
 
-  const html = `
-    <div class="dash">
-      <div class="dash-summary">
-        <button class="dash-count ${!statusFilter ? 'active' : ''}" data-status="">전체 ${data.projects.length}</button>
-        <button class="dash-count ${statusFilter === '진행중' ? 'active' : ''}" data-status="진행중">진행중 ${counts.진행중}</button>
-        <button class="dash-count ${statusFilter === '보류' ? 'active' : ''}" data-status="보류">보류 ${counts.보류}</button>
-        <button class="dash-count ${statusFilter === '완료' ? 'active' : ''}" data-status="완료">완료 ${counts.완료}</button>
+  $('#main-inner').innerHTML = `
+    <div class="dash2">
+      <div class="d2-head"><div><div class="d2-date">${dateLabel}</div><div class="d2-hello">${me ? esc(me) + '님, 안녕하세요' : '안녕하세요'}</div></div></div>
+      <div class="d2-kpis">
+        <div class="d2-kpi dark"><div class="n">${nToday}</div><div class="l">내 오늘 일정</div></div>
+        <div class="d2-kpi ${nLate ? 'red' : ''}"><div class="n">${nLate}</div><div class="l">내 지연 일정</div></div>
+        <div class="d2-kpi"><div class="n">${nWeek}</div><div class="l">내 이번 주 일정</div></div>
+        <div class="d2-kpi"><div class="n">${counts.진행중}</div><div class="l">진행중 프로젝트</div></div>
       </div>
-      ${overdueSection}
-      <div class="dash-section-title">다가오는 일정</div>
-      <div class="dash-cols">
-        <div class="dash-col">
-          <h4>내 일정${me ? ` (${esc(me)})` : ''}</h4>
-          ${scheduleListHTML(mySchedAll.slice(0, 8))}
-          ${moreLink('sched-mine', mySchedAll.length, 8)}
-        </div>
-        <div class="dash-col">
-          <h4>전체 일정</h4>
-          ${scheduleListHTML(allSchedAll.slice(0, 8))}
-          ${moreLink('sched-all', allSchedAll.length, 8)}
-        </div>
-      </div>
-
-      <div class="dash-section-title">프로젝트</div>
-      <div class="dash-cols">
-        <div class="dash-col">
-          <h4>내 프로젝트</h4>
-          ${projectCardsHTML(myProjAll.slice(0, 8))}
-          ${moreLink('proj-mine', myProjAll.length, 8)}
-        </div>
-        <div class="dash-col">
-          <h4>전체 프로젝트</h4>
-          ${projectCardsHTML(allProjAll.slice(0, 8))}
-          ${moreLink('proj-all', allProjAll.length, 8)}
-        </div>
+      <div class="d2-grid">
+        <section>
+          <div class="d2-sec-head"><h3>일정</h3>
+            <div class="seg" id="seg-sched"><button data-v="mine" class="${dashSchedScope === 'mine' ? 'on' : ''}">내 일정</button><button data-v="all" class="${dashSchedScope === 'all' ? 'on' : ''}">전체</button></div></div>
+          ${schedHTML}${moreBtn}
+        </section>
+        <section>
+          <div class="d2-sec-head"><h3>프로젝트</h3>
+            <div class="seg" id="seg-proj"><button data-v="mine" class="${dashProjScope === 'mine' ? 'on' : ''}">내 프로젝트</button><button data-v="all" class="${dashProjScope === 'all' ? 'on' : ''}">전체</button></div></div>
+          <div class="d2-chips">
+            <button class="d2-chip ${!statusFilter ? 'on' : ''}" data-status="">전체 ${data.projects.length}</button>
+            <button class="d2-chip ${statusFilter === '진행중' ? 'on' : ''}" data-status="진행중">진행중 ${counts.진행중}</button>
+            <button class="d2-chip ${statusFilter === '보류' ? 'on' : ''}" data-status="보류">보류 ${counts.보류}</button>
+            <button class="d2-chip ${statusFilter === '완료' ? 'on' : ''}" data-status="완료">완료 ${counts.완료}</button>
+          </div>
+          ${projHTML}${projMore}
+        </section>
       </div>
     </div>`;
-
-  $('#main-inner').innerHTML = html;
-  document.querySelectorAll('.dash-sched-item, .dash-card').forEach(el => {
+  document.querySelectorAll('.d2-row, .d2-card').forEach(el => {
     el.onclick = () => { sel = el.dataset.pid; view = 'project'; tab = 'schedule'; render(); };
   });
-  document.querySelectorAll('.dash-more').forEach(el => {
-    el.onclick = () => openDashMore(el.dataset.kind);
-  });
-  document.querySelectorAll('.dash-count').forEach(el => {
-    el.onclick = () => { statusFilter = el.dataset.status || null; render(); };
-  });
+  document.querySelectorAll('.dash-more').forEach(el => { el.onclick = () => openDashMore(el.dataset.kind); });
+  document.querySelectorAll('.d2-chip').forEach(el => { el.onclick = () => { statusFilter = el.dataset.status || null; render(); }; });
+  document.querySelectorAll('#seg-sched button').forEach(el => { el.onclick = () => { dashSchedScope = el.dataset.v; render(); }; });
+  document.querySelectorAll('#seg-proj button').forEach(el => { el.onclick = () => { dashProjScope = el.dataset.v; render(); }; });
 }
 
 const DASH_MORE_TITLES = {
@@ -2347,8 +2451,10 @@ function renderCalendarMonth() {
         <div class="bar-space" style="height:${barSpaceH}px"></div>`;
       for (const s of shown) {
         const p = projMap[s.projectId];
-        cells += `<div class="cal-ev ${s.done ? 'done' : ''}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}">
-          <div class="dot" style="background:${s.done ? '#C8C8C8' : projColor(s.projectId)}"></div><span class="ev-label">${esc(s.title)}${asgOf(s).length ? `<span class="ev-asg"> · ${esc(asgText(s))}</span>` : ''}</span></div>`;
+        const _late = !s.done && s.date < today;
+        const _pc = projColor(s.projectId);
+        cells += `<div class="cal-ev ${s.done ? 'done' : ''} ${_late ? 'late' : ''}" style="--c:${_pc};--bg-c:${hexA(_pc, 0.14)}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}">
+          <span class="ev-label">${esc(s.title)}</span>${asgOf(s).length ? `<span class="ev-av">${esc(initials(asgOf(s)[0]))}${asgOf(s).length > 1 ? '+' + (asgOf(s).length - 1) : ''}</span>` : ''}</div>`;
       }
       if (evs.length > 3) cells += `<div class="cal-more">+${evs.length - 3}</div>`;
       cells += `</div>`;
@@ -3271,6 +3377,11 @@ document.addEventListener('keydown', (e) => {
     openSearchAll();
   }
 });
+
+/* ---------------- ⋯ 더보기 메뉴 ---------------- */
+$('#btn-more').onclick = (e) => { e.stopPropagation(); $('#more-pop').classList.toggle('open'); };
+document.addEventListener('click', (e) => { if (!e.target.closest('#more-wrap')) $('#more-pop').classList.remove('open'); });
+$('#more-pop').addEventListener('click', (e) => { if (e.target.closest('#btn-import,#btn-folder')) $('#more-pop').classList.remove('open'); });
 
 /* ---------------- 항상 위 ---------------- */
 $('#btn-pin').onclick = async () => {
