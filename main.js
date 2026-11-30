@@ -512,3 +512,4 @@ app.on('window-all-closed', () => {
   // 실제 종료는 isQuitting 플래그를 탄 app.quit()에서만 발생.
 });
 // release 1.3.1
+// release 1.3.2

@@ -178,7 +178,7 @@ function currentUserName() {
   return data.members.find(m => m.id === data.currentUserId)?.name || null;
 }
 function scheduleVisibleToMe(s) {
-  return !s.isPersonal || s.author === currentUserName();
+  return true; // 개인 일정도 모두에게 보임
 }
 function showConfirm(msg) {
   return new Promise((resolve) => {
@@ -266,7 +266,7 @@ function render() {
         <div class="entry-chk ${s.done ? 'done' : ''}" title="완료 처리">${s.done ? '✓' : ''}</div>
         <div class="entry-body">
           <div class="entry-title">${esc(s.title)}</div>
-          <div class="entry-proj">${esc(projMap[s.projectId]?.name || '(삭제된 프로젝트)')}</div>
+          <div class="entry-proj">${esc(projMap[s.projectId]?.name || '(삭제된 프로젝트)')}${Array.isArray(s.assignees) && s.assignees.length ? ' · 담당 ' + esc(s.assignees.join(', ')) : ''}</div>
           ${s.content ? `<div class="entry-content">${esc(s.content)}</div>` : ''}
         </div>
         <div class="entry-actions">

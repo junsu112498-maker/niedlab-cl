@@ -1,4 +1,4 @@
 {
-  "version": "1.3.1",
+  "version": "1.3.2",
   "files": ["index.html", "sticky.html", "main.js", "preload.js", "logo.png", "icon.png", "tray-icon.png"]
 }

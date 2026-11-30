@@ -610,6 +610,16 @@
     #modal { width: 94vw !important; max-height: 90vh; overflow-y: auto; }
   }
 
+  /* ---------- 일정 담당자 ---------- */
+  .asg-pick { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; font-size: 12px; }
+  .asg-label { color: var(--gray-light); margin-right: 2px; }
+  .asg-chip { cursor: pointer; }
+  .asg-chip input { display: none; }
+  .asg-chip span { display: inline-block; padding: 3px 9px; border: 1px solid var(--line); color: var(--ink-soft); }
+  .asg-chip input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .sch-asg { font-size: 11px; color: var(--ink-soft); margin-left: 8px; }
+  .ev-asg { color: var(--gray-light); }
+
   /* ---------- 엑셀 가져오기 ---------- */
   #imp-bg { position: fixed; inset: 0; background: rgba(17,17,17,.32); display: none; align-items: center; justify-content: center; z-index: 610; }
   #imp-bg.show { display: flex; }
@@ -1113,7 +1123,7 @@ const dstr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'
 const todayStr = () => dstr(new Date());
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.3.1';
+const APP_VERSION = '1.3.2';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1194,10 +1204,15 @@ function deferWhileEditing(fn) {
 }
 function adoptRemote(arrs, idx) {
   let changed = false;
-  const added = { schedules: [], projects: [] };
+  const added = { schedules: [], projects: [], assigned: [] };
+  const meName = currentUserName();
   for (const c of CLOUD_COLS) {
     const localById = new Map((data[c] || []).map(it => [it.id, it]));
-    if (added[c]) for (const r of arrs[c]) if (!localById.has(r.id)) added[c].push(r);
+    if (c === 'schedules' || c === 'projects') for (const r of arrs[c]) if (!localById.has(r.id)) added[c].push(r);
+    if (c === 'schedules' && meName) for (const r of arrs[c]) {
+      const l = localById.get(r.id);
+      if (r.author !== meName && asgOf(r).includes(meName) && !(l && asgOf(l).includes(meName))) added.assigned.push(r); // 새 일정이거나 수정으로 내가 담당자에 추가됨
+    }
     const next = [];
     // 기존 순서 유지 + 새 항목은 뒤에 붙임
     for (const it of (data[c] || [])) { const r = arrs[c].find(x => x.id === it.id); if (r) next.push(r); }
@@ -1222,8 +1237,12 @@ function showNotice(title, body) {
 function notifyNew(added) {
   if (!added || !notifyOn()) return;
   const me = currentUserName();
-  const sch = added.schedules.filter(x => !x.isPersonal && x.author !== me);
   const projName = (id) => (data.projects.find(p => p.id === id) || {}).name || '';
+  const mine = added.assigned || [];                       // 나에게 새로 배정된 일정
+  const mineIds = new Set(mine.map(x => x.id));
+  const sch = added.schedules.filter(x => !x.isPersonal && x.author !== me && !mineIds.has(x.id));
+  if (mine.length > 3) showNotice('나에게 배정된 일정 ' + mine.length + '건', '새로 배정된 일정을 확인하세요.');
+  else for (const x of mine) showNotice('나에게 배정된 일정 · ' + projName(x.projectId), `${fmtShort(x.date)} ${x.title}${x.author ? ' — ' + x.author + ' 지정' : ''}`);
   if (sch.length > 3) showNotice('새 일정 ' + sch.length + '건', '다른 사람이 새 일정을 등록했어요.');
   else for (const x of sch) showNotice('새 일정 · ' + projName(x.projectId), `${fmtShort(x.date)} ${x.title}${x.author ? ' — ' + x.author : ''}`);
   const prj = added.projects;
@@ -1313,8 +1332,22 @@ function projectMatchesFilter(p) {
   return (p.assignees || []).some(a => a.name === projFilter);
 }
 function scheduleVisibleToMe(s) {
-  return !s.isPersonal || s.author === currentUserName(); // 개인 일정은 작성한 본인에게만 보임
+  return true; // 개인 일정도 모두에게 보임 ('개인' 배지만 붙음)
 }
+/* 일정 담당자: 로그인 가능한 사람(처음 추가한 이름)만 고를 수 있음. 담당자 전용 이름은 제외 */
+const asgOf = (s) => Array.isArray(s.assignees) ? s.assignees : [];
+const asgText = (s) => asgOf(s).join(', ');
+const isMineSchedule = (s, me) => !!me && (s.author === me || asgOf(s).includes(me));
+function asgPickerHTML(cls, selected) {
+  const me = currentUserName();
+  const names = data.members.filter(m => m.loginable !== false).map(m => m.name);
+  const ordered = [...(me && names.includes(me) ? [me] : []), ...names.filter(n => n !== me).sort((a, b) => a.localeCompare(b, 'ko'))];
+  for (const n of (selected || [])) if (!ordered.includes(n)) ordered.push(n); // 삭제된 이름이 이미 지정돼 있으면 보존
+  if (!ordered.length) return '';
+  return `<div class="asg-pick ${cls}"><span class="asg-label">담당자</span>${ordered.map(n =>
+    `<label class="asg-chip"><input type="checkbox" value="${esc(n)}" ${(selected || []).includes(n) ? 'checked' : ''}><span>${esc(n)}</span></label>`).join('')}</div>`;
+}
+const readAsg = (pick) => pick ? [...pick.querySelectorAll('input:checked')].map(i => i.value) : [];
 
 function renderFilterSelect() {
   const el = $('#proj-filter');
@@ -1436,8 +1469,7 @@ function collectUpcomingSchedules(onlyMine, limit) {
     if (s.done) return false;
     const p = projMap[s.projectId];
     if (!p || p.status === '완료') return false;
-    if (onlyMine && s.author !== me) return false; // '내 일정' = 내가 작성한 일정
-    if (!onlyMine && s.isPersonal) return false; // '전체 일정'에는 개인 일정 노출 안 함
+    if (onlyMine && !isMineSchedule(s, me)) return false; // '내 일정' = 내가 작성했거나 내가 담당자로 지정된 일정
     const dueDate = s.endDate || s.date;
     return !!dueDate; // 완료 안 된 일정은 지난 것도 포함(지연 표시 위해)
   }).map(s => ({ s, p: projMap[s.projectId], due: s.endDate || s.date }))
@@ -1453,7 +1485,7 @@ function scheduleListHTML(items) {
       <span class="dash-dday ${overdue ? 'overdue' : ''}">${ddayLabel(due)}</span>
       <div class="dash-sched-body">
         <div class="dash-sched-title">${esc(s.title)}${s.isPersonal ? ` <span class="personal-badge">개인</span>` : ''}</div>
-        <div class="dash-sched-sub">${esc(p.name)} · ${fmtDate(s.date)}${isRange(s) ? ' — ' + fmtDate(s.endDate) : ''}${s.author ? ' · ' + esc(s.author) : ''}</div>
+        <div class="dash-sched-sub">${esc(p.name)} · ${fmtDate(s.date)}${isRange(s) ? ' — ' + fmtDate(s.endDate) : ''}${s.author ? ' · ' + esc(s.author) : ''}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}</div>
       </div>
     </div>`;
   }).join('');
@@ -1706,8 +1738,9 @@ function renderProject() {
         <label class="personal-chk"><input type="checkbox" id="s-personal"> 개인 일정</label>
         <button class="btn primary" id="s-add">추가</button>
       </div>
+      ${asgPickerHTML('s-asg', [])}
       <textarea class="add-content" id="s-content" placeholder="상세 내용 (선택, 비워도 됩니다)"></textarea>
-      <div class="add-hint">종료일까지 넣으면 캘린더에 기간 막대로 표시됩니다 · 개인 일정은 홈 화면 "전체 일정"에는 안 뜨고 "내 일정"에만 보입니다</div>`;
+      <div class="add-hint">종료일까지 넣으면 캘린더에 기간 막대로 표시됩니다 · 담당자를 고르면 그 사람의 "내 일정"에도 나옵니다 · '개인 일정'은 배지만 붙고 모두에게 보입니다</div>`;
     if (!schedules.length) {
       html += `<div class="empty-main">등록된 일정이 없습니다.</div>`;
     } else {
@@ -1730,6 +1763,7 @@ function renderProject() {
                   <input type="text" class="e-title" value="${esc(s.title)}" placeholder="일정 제목">
                   <label class="personal-chk"><input type="checkbox" class="e-personal" ${s.isPersonal ? 'checked' : ''}> 개인 일정</label>
                 </div>
+                ${asgPickerHTML('e-asg', asgOf(s))}
                 <textarea class="e-content" placeholder="상세 내용 (선택)">${esc(s.content || '')}</textarea>
                 <div class="row2">
                   <button class="btn ghost" data-act="cancel-edit">취소</button>
@@ -1748,6 +1782,7 @@ function renderProject() {
                   ${esc(s.title)}
                   ${s.isPersonal ? `<span class="personal-badge">개인</span>` : ''}
                   ${isRange(s) ? `<span class="sch-range">${fmtShort(s.date)} — ${fmtShort(s.endDate)}</span>` : ''}
+                  ${asgOf(s).length ? `<span class="sch-asg">담당 ${esc(asgText(s))}</span>` : ''}
                 </div>
                 ${s.content ? `<div class="sch-content">${esc(s.content)}</div>` : ''}
               </div>
@@ -1991,9 +2026,11 @@ function bindProjectEvents(p) {
       if (end && end < date) { await showAlert('종료일이 시작일보다 빠릅니다.'); return; }
       if (end === date) end = '';
       const s = { id: uid(), projectId: p.id, date, title, content, done: false, author: currentUserName(), isPersonal };
+      const asg = readAsg(document.querySelector('.asg-pick.s-asg'));
+      if (asg.length) s.assignees = asg;
       if (end) s.endDate = end;
       data.schedules.push(s);
-      $('#s-title').value = ''; $('#s-end').value = ''; $('#s-content').value = ''; $('#s-personal').checked = false;
+      $('#s-title').value = ''; $('#s-end').value = ''; $('#s-content').value = ''; $('#s-personal').checked = false; document.querySelectorAll('.s-asg input').forEach(i => i.checked = false);
       persist(); render();
       $('#s-title')?.focus();
     };
@@ -2018,6 +2055,8 @@ function bindProjectEvents(p) {
           if (newEnd && newEnd !== newDate) s.endDate = newEnd; else delete s.endDate;
           s.content = newContent;
           s.isPersonal = newIsPersonal;
+          const newAsg = readAsg(el.querySelector('.asg-pick'));
+          if (newAsg.length) s.assignees = newAsg; else delete s.assignees;
           editingScheduleId = null;
           persist(); render();
         };
@@ -2117,7 +2156,7 @@ function buildCalendarBars(filteredProjects, filteredSchedules) {
   for (const s of filteredSchedules) {
     if (isRange(s)) {
       bars.push({ kind: 'sch', pid: s.projectId, start: s.date, end: s.endDate,
-                  label: s.title, color: projColor(s.projectId), done: s.done });
+                  label: s.title + (asgOf(s).length ? ' · ' + asgText(s) : ''), color: projColor(s.projectId), done: s.done });
     }
   }
   return bars;
@@ -2139,9 +2178,11 @@ function renderCalendarMonth() {
 
   const filteredProjects = data.projects.filter(projectMatchesFilter);
   const filteredPids = new Set(filteredProjects.map(p => p.id));
-  const filteredSchedules = data.schedules.filter(s => filteredPids.has(s.projectId) && scheduleVisibleToMe(s));
+  const asgPerson = projFilter && projFilter !== '__ALL__' ? projFilter : null;
+  const projById = new Map(data.projects.map(p => [p.id, p]));
+  const filteredSchedules = data.schedules.filter(s => (filteredPids.has(s.projectId) || (asgPerson && asgOf(s).includes(asgPerson) && projById.has(s.projectId))) && scheduleVisibleToMe(s));
   const projMap = {};
-  filteredProjects.forEach(p => projMap[p.id] = p);
+  data.projects.forEach(p => projMap[p.id] = p);
 
   /* 막대 이벤트 = 프로젝트 기간 + 기간 일정 */
   const bars = buildCalendarBars(filteredProjects, filteredSchedules);
@@ -2209,8 +2250,8 @@ function renderCalendarMonth() {
         <div class="bar-space" style="height:${barSpaceH}px"></div>`;
       for (const s of shown) {
         const p = projMap[s.projectId];
-        cells += `<div class="cal-ev ${s.done ? 'done' : ''}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}">
-          <div class="dot" style="background:${s.done ? '#C8C8C8' : projColor(s.projectId)}"></div><span class="ev-label">${esc(s.title)}</span></div>`;
+        cells += `<div class="cal-ev ${s.done ? 'done' : ''}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}">
+          <div class="dot" style="background:${s.done ? '#C8C8C8' : projColor(s.projectId)}"></div><span class="ev-label">${esc(s.title)}${asgOf(s).length ? `<span class="ev-asg"> · ${esc(asgText(s))}</span>` : ''}</span></div>`;
       }
       if (evs.length > 3) cells += `<div class="cal-more">+${evs.length - 3}</div>`;
       cells += `</div>`;
@@ -2322,9 +2363,11 @@ function renderCalendarWeek() {
 
   const filteredProjects = data.projects.filter(projectMatchesFilter);
   const filteredPids = new Set(filteredProjects.map(p => p.id));
-  const filteredSchedules = data.schedules.filter(s => filteredPids.has(s.projectId) && scheduleVisibleToMe(s));
+  const asgPerson = projFilter && projFilter !== '__ALL__' ? projFilter : null;
+  const projById = new Map(data.projects.map(p => [p.id, p]));
+  const filteredSchedules = data.schedules.filter(s => (filteredPids.has(s.projectId) || (asgPerson && asgOf(s).includes(asgPerson) && projById.has(s.projectId))) && scheduleVisibleToMe(s));
   const projMap = {};
-  filteredProjects.forEach(p => projMap[p.id] = p);
+  data.projects.forEach(p => projMap[p.id] = p);
 
   const bars = buildCalendarBars(filteredProjects, filteredSchedules);
   const wkBars = bars
@@ -2379,8 +2422,8 @@ function renderCalendarWeek() {
       <div class="bar-space" style="height:${barSpaceH}px"></div>`;
     for (const s of evs) {
       const p = projMap[s.projectId];
-      cells += `<div class="cal-ev ${s.done ? 'done' : ''}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}">
-        <div class="dot" style="background:${s.done ? '#C8C8C8' : projColor(s.projectId)}"></div><span class="ev-label">${esc(s.title)}</span></div>`;
+      cells += `<div class="cal-ev ${s.done ? 'done' : ''}" data-pid="${s.projectId}" title="${esc(p?.name || '')} · ${esc(s.title)}${asgOf(s).length ? ' · 담당 ' + esc(asgText(s)) : ''}">
+        <div class="dot" style="background:${s.done ? '#C8C8C8' : projColor(s.projectId)}"></div><span class="ev-label">${esc(s.title)}${asgOf(s).length ? `<span class="ev-asg"> · ${esc(asgText(s))}</span>` : ''}</span></div>`;
     }
     cells += `</div>`;
   }
