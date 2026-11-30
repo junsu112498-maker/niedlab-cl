@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>PROJECT LOG</title>
+<script>try{if(localStorage.getItem('plog-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
@@ -19,6 +20,26 @@
     --red: #E5484D;
     --blue: #3B82F6;
     --mono: 'Consolas', 'IBM Plex Mono', monospace;
+    --on-ink: #FFFFFF; --soft: #F5F6F8; --line2: #F1F1F1; --bg-other: #FBFBFB; --sel: #ECECEC;
+    --red-soft: #FDECEC; --chip: #EEF0F5; --chip-ink: #444; --cell-hover: #FAFAFC; --cell-today: #F3F6FF;
+    --ev-bg: #F1F1F1; --done-bg: #F4F4F4; --done-bd: #D5D5D5; --btn-hover: #333; --shadow: rgba(0,0,0,.14);
+  }
+  /* ================= 다크 모드 ================= */
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #17181B; --bg-side: #1C1D21; --ink: #ECECEF; --ink-soft: #B6B6BE; --gray: #8F8F99; --gray-light: #5F5F69;
+    --line: #2D2E35; --line-strong: #4B4C55; --hover: #25262C; --done: #6B6B74; --red: #FF6B70; --blue: #6EA2FF;
+    --on-ink: #141416; --soft: #212227; --line2: #26272D; --bg-other: #1A1B1F; --sel: #2B2C33;
+    --red-soft: #3A2024; --chip: #2F3139; --chip-ink: #D2D2D8; --cell-hover: #1E1F24; --cell-today: #1B2540;
+    --ev-bg: #26272D; --done-bg: #222328; --done-bd: #47484F; --btn-hover: #D4D4DA; --shadow: rgba(0,0,0,.55);
+  }
+  html[data-theme="dark"] #topbar .logo img, html[data-theme="dark"] #home-logo { filter: invert(1); mix-blend-mode: screen; }
+  html[data-theme="dark"] .sr-snippet mark, html[data-theme="dark"] .sr-title mark { background: #7A6420; color: #fff; }
+  @media print {
+    html[data-theme="dark"] { color-scheme: light;
+      --bg:#FFFFFF; --bg-side:#FAFAFA; --ink:#111111; --ink-soft:#555555; --gray:#8A8A8A; --gray-light:#C8C8C8; --line:#E6E6E6; --line-strong:#111111; --hover:#F2F2F2;
+      --on-ink:#FFFFFF; --soft:#F5F6F8; --line2:#F1F1F1; --bg-other:#FBFBFB; --red:#E5484D; --blue:#3B82F6; --red-soft:#FDECEC; --ev-bg:#F1F1F1; --done-bg:#F4F4F4; }
+    html[data-theme="dark"] #topbar .logo img { filter: none; mix-blend-mode: normal; }
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
@@ -64,9 +85,9 @@
 
   .btn { padding: 7px 14px; border: 1px solid var(--line); background: var(--bg); transition: border-color .12s; }
   .btn:hover { border-color: var(--ink); }
-  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .btn.primary:hover { background: #333; }
-  .btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+  .btn.primary:hover { background: var(--btn-hover); }
+  .btn.active { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .btn.ghost { border: none; color: var(--gray); }
   .btn.ghost:hover { color: var(--ink); }
 
@@ -114,7 +135,7 @@
   .home-other-actions span { color: var(--gray-light); cursor: pointer; font-size: 11px; }
   .home-other-actions span:hover { color: var(--ink); }
   .home-other-actions span[data-act="promote"] { color: var(--blue); text-decoration: underline; }
-  #btn-pin.active { background: var(--ink); color: #fff; }
+  #btn-pin.active { background: var(--ink); color: var(--on-ink); }
 
   /* ---------- 전체 검색 ---------- */
   #search-overlay {
@@ -193,7 +214,7 @@
   .status-filter-bar span { color: var(--blue); cursor: pointer; text-decoration: underline; }
   .proj-item { display: flex; align-items: center; gap: 9px; padding: 9px 16px; cursor: pointer; position: relative; }
   .proj-item:hover { background: var(--hover); }
-  .proj-item.sel { background: #ECECEC; }
+  .proj-item.sel { background: var(--sel); }
   .proj-item.sel::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--ink); }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .proj-item .p-body { flex: 1; min-width: 0; }
@@ -326,7 +347,7 @@
   .tl-date::after { content: ''; flex: 1; height: 1px; background: var(--line); }
   .tl-date.past-due { color: var(--gray); }
 
-  .sch-item { display: flex; align-items: flex-start; gap: 12px; padding: 11px 2px; border-bottom: 1px solid #F1F1F1; }
+  .sch-item { display: flex; align-items: flex-start; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--line2); }
   .sch-item:hover .sch-del, .sch-item:hover .sch-edit { opacity: 1; }
   .chk {
     width: 15px; height: 15px; border: 1.5px solid var(--ink); flex-shrink: 0; margin-top: 2px;
@@ -362,7 +383,7 @@
   .memo-add { margin: 22px 0 10px; }
   .memo-add textarea { width: 100%; min-height: 74px; resize: vertical; line-height: 1.6; }
   .memo-add .row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
-  .memo-item { padding: 16px 2px; border-bottom: 1px solid #F1F1F1; }
+  .memo-item { padding: 16px 2px; border-bottom: 1px solid var(--line2); }
   .memo-item:hover .sch-del { opacity: 1; }
   .memo-item:hover .sch-edit { opacity: 1; }
   .memo-edit-form { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
@@ -383,7 +404,7 @@
     background: var(--bg); cursor: pointer;
   }
   .dash-count:hover { border-color: var(--ink); color: var(--ink); }
-  .dash-count.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .dash-count.active { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .dash-section-title {
     font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--gray);
     margin: 30px 0 12px; text-transform: uppercase;
@@ -461,7 +482,7 @@
     color: var(--ink-soft); background: var(--bg); cursor: pointer;
   }
   .cal-tab:hover { border-color: var(--ink); color: var(--ink); }
-  .cal-tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .cal-tab.on { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .cal-title { font-size: 21px; font-weight: 800; font-family: var(--mono); letter-spacing: .04em; cursor: pointer; padding: 2px 4px; border: 1px solid transparent; }
   .cal-title:hover { border-color: var(--line); }
   .cal-title.on { border-color: var(--ink); }
@@ -493,7 +514,7 @@
   }
   .ym-month:hover { border-color: var(--ink); }
   .ym-month.cur { color: var(--red); font-weight: 700; }
-  .ym-month.sel { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .ym-month.sel { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
 
   .cal-grid-wrap { border-top: 1px solid var(--line-strong); border-left: 1px solid var(--line); }
   .cal-wd-row {
@@ -515,7 +536,7 @@
     background: var(--bg);
     box-sizing: border-box; overflow: hidden;
   }
-  .cal-cell.other { background: #FBFBFB; }
+  .cal-cell.other { background: var(--bg-other); }
   .cal-cell.other * { opacity: .45; }
   .cal-cell-week { min-height: 340px; }
   .cal-day-row { display: flex; align-items: baseline; gap: 5px; min-height: 20px; }
@@ -525,7 +546,7 @@
   .cal-day.family { color: #B5872F; }
   .hol-name { font-size: 10px; color: var(--red); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .family-name { font-size: 10px; color: #B5872F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cal-cell.today .cal-day { background: var(--ink); color: #fff; padding: 1px 5px; margin-left: -5px; border-radius: 2px; }
+  .cal-cell.today .cal-day { background: var(--ink); color: var(--on-ink); padding: 1px 5px; margin-left: -5px; border-radius: 2px; }
 
   .bar-space { width: 100%; }
   .cal-ev {
@@ -603,7 +624,7 @@
 
 
   /* ================= v1.4 UI 개편 ================= */
-  :root { --radius: 8px; --soft: #F5F6F8; --accent: #111; }
+  :root { --radius: 8px; --accent: #111; }
   #topbar { height: 54px; }
   #topbar .btn:not(.ghost) { border-radius: var(--radius); }
   #topbar .btn.ghost { border-radius: var(--radius); }
@@ -612,10 +633,10 @@
   #more-wrap { position: relative; -webkit-app-region: no-drag; }
   #btn-more { font-size: 18px; line-height: 1; padding: 4px 10px; letter-spacing: 1px; }
   #more-pop { display: none; position: absolute; right: 0; top: 40px; z-index: 900; background: var(--bg);
-    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.14); padding: 6px; min-width: 190px; }
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px var(--shadow); padding: 6px; min-width: 190px; }
   #more-pop.open { display: block; }
   #more-pop .btn { display: block; width: 100%; text-align: left; padding: 9px 12px; color: var(--ink); white-space: nowrap; }
-  #more-pop .btn.active { background: var(--ink); color: #fff; }
+  #more-pop .btn.active { background: var(--ink); color: var(--on-ink); }
   #more-pop #btn-pin, #more-pop #btn-user { font-size: 13px; }
 
   /* 사이드바 */
@@ -632,8 +653,8 @@
   .d2-kpi { background: var(--soft); border-radius: 12px; padding: 14px 16px; }
   .d2-kpi .n { font-family: var(--mono); font-size: 28px; font-weight: 800; line-height: 1.1; }
   .d2-kpi .l { font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
-  .d2-kpi.red { background: #FDECEC; } .d2-kpi.red .n { color: var(--red); }
-  .d2-kpi.dark { background: var(--ink); color: #fff; } .d2-kpi.dark .l { color: #ccc; }
+  .d2-kpi.red { background: var(--red-soft); } .d2-kpi.red .n { color: var(--red); }
+  .d2-kpi.dark { background: var(--ink); color: var(--on-ink); } .d2-kpi.dark .l { color: var(--on-ink); opacity: .7; }
   .d2-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
   .d2-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .d2-sec-head h3 { font-size: 15px; font-weight: 800; }
@@ -652,7 +673,7 @@
   .d2-sub { font-size: 11px; color: var(--gray); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .d2-row.late .d2-title { color: var(--red); }
   .d2-av { display: inline-flex; gap: 4px; margin-left: auto; flex-shrink: 0; }
-  .av { height: 20px; padding: 0 8px; border-radius: 999px; background: #EEF0F5; color: #444; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; }
+  .av { height: 20px; padding: 0 8px; border-radius: 999px; background: var(--chip); color: var(--chip-ink); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; }
   .av.more { padding: 0 6px; color: var(--gray); }
   .d2-row .dash-dday { border-radius: 6px; }
   .d2-empty { font-size: 13px; color: var(--gray-light); padding: 26px 0; text-align: center; background: var(--soft); border-radius: 12px; }
@@ -665,21 +686,37 @@
   .d2-card .next b { font-weight: 700; }
   .d2-chips { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .d2-chip { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--soft); color: var(--ink-soft); }
-  .d2-chip.on { background: var(--ink); color: #fff; }
-  @media (max-width: 1000px) { .d2-grid { grid-template-columns: 1fr; } .d2-kpis { grid-template-columns: repeat(2, 1fr); } }
+  .d2-chip.on { background: var(--ink); color: var(--on-ink); }
+
+  /* 홈: 화면은 고정, 일정/프로젝트 목록만 안에서 스크롤 */
+  #main-scroll.home-fixed { overflow: hidden; display: flex; flex-direction: column; }
+  #main-scroll.home-fixed .main-inner { width: 100%; max-width: 1100px; flex: 1; min-height: 0; display: flex; flex-direction: column; padding-bottom: 22px; }
+  #main-scroll.home-fixed .dash2 { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; max-width: none; }
+  #main-scroll.home-fixed .d2-grid { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  #main-scroll.home-fixed .d2-grid > section { display: flex; flex-direction: column; min-height: 0; }
+  .d2-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 8px; margin-right: -8px; }
+  .d2-scroll::-webkit-scrollbar { width: 6px; }
+  .d2-scroll::-webkit-scrollbar-thumb { background: #D8D8DE; border-radius: 3px; }
+  .d2-scroll::-webkit-scrollbar-thumb:hover { background: #B5B5BD; }
+  .d2-kpis, .d2-head { flex-shrink: 0; }
+  @media (max-width: 800px), (max-height: 520px) {
+    #main-scroll.home-fixed { overflow-y: auto; display: block; }
+    #main-scroll.home-fixed .d2-scroll { overflow: visible; }
+  }
+  @media (max-width: 800px) { .d2-grid { grid-template-columns: 1fr; } .d2-kpis { grid-template-columns: repeat(2, 1fr); } }
 
   /* 캘린더 */
   .cal-cell { min-height: 118px; transition: background .12s; }
-  .cal-cell:hover { background: #FAFAFC; }
-  .cal-cell.today { background: #F3F6FF; box-shadow: inset 0 2px 0 var(--blue); }
-  .cal-cell.today .cal-day { background: var(--blue); border-radius: 999px; padding: 1px 7px; }
-  .cal-ev { border-radius: 5px; padding: 3px 6px; margin-top: 3px; border-left: 3px solid var(--c, #888); background: var(--bg-c, #F1F1F1); align-items: center; flex-wrap: wrap; row-gap: 0; }
+  .cal-cell:hover { background: var(--cell-hover); }
+  .cal-cell.today { background: var(--cell-today); box-shadow: inset 0 2px 0 var(--blue); }
+  .cal-cell.today .cal-day { background: var(--blue); color: #fff; border-radius: 999px; padding: 1px 7px; }
+  .cal-ev { border-radius: 5px; padding: 3px 6px; margin-top: 3px; border-left: 3px solid var(--c, #888); background: var(--bg-c, var(--ev-bg)); align-items: center; flex-wrap: wrap; row-gap: 0; }
   .cal-ev .dot { display: none; }
   .cal-ev:hover { text-decoration: none; filter: brightness(.95); }
   .cal-ev .ev-label { font-weight: 600; -webkit-line-clamp: 2; flex: 1 1 100%; }
   .cal-ev .ev-av { flex: 1 1 100%; font-size: 10px; font-weight: 600; color: var(--gray); padding: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cal-ev.late { border-left-color: var(--red); background: #FDECEC; color: var(--red); }
-  .cal-ev.done { border-left-color: #D5D5D5; background: #F4F4F4; }
+  .cal-ev.late { border-left-color: var(--red); background: var(--red-soft); color: var(--red); }
+  .cal-ev.done { border-left-color: var(--done-bd); background: var(--done-bg); }
   .cal-bar { border-radius: 5px; }
 
   /* ---------- 웹(폰) 버전 ---------- */
@@ -715,7 +752,7 @@
   .asg-chip { cursor: pointer; }
   .asg-chip input { display: none; }
   .asg-chip span { display: inline-block; padding: 3px 9px; border: 1px solid var(--line); color: var(--ink-soft); }
-  .asg-chip input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .asg-chip input:checked + span { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
   .sch-asg { font-size: 11px; color: var(--ink-soft); margin-left: 8px; }
   .ev-asg { color: var(--gray-light); }
 
@@ -803,6 +840,7 @@
     <button class="btn" id="btn-worklog">업무일지</button>
     <button class="btn primary" id="btn-new">+ 새 프로젝트</button>
     <button class="btn ghost" id="btn-search-all" title="전체 검색 (Ctrl+K)">🔍</button>
+    <button class="btn ghost" id="btn-theme" title="다크 모드 켜기/끄기">🌙</button>
     <span id="more-wrap"><button class="btn ghost" id="btn-more" title="더보기">⋯</button>
       <div id="more-pop">
         <button class="btn ghost" id="btn-import" title="엑셀 현황표에서 프로젝트/일정 가져오기">📥 엑셀 가져오기</button>
@@ -1241,7 +1279,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.4.2';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1734,7 +1772,7 @@ function renderDashboard() {
     { k: 'wk', label: '이번 주', items: list.filter(x => x.due > tmr && x.due <= wkEnd) },
     { k: 'later', label: '이후', items: list.filter(x => x.due > wkEnd) }
   ];
-  let shownCnt = 0; const LIMIT = 14;
+  let shownCnt = 0; const LIMIT = Infinity;
   const schedHTML = groups.map(g => {
     if (!g.items.length) return '';
     const take = g.items.slice(0, Math.max(0, LIMIT - shownCnt)); shownCnt += take.length;
@@ -1746,7 +1784,7 @@ function renderDashboard() {
   const projs = collectProjectCards(dashProjScope === 'mine', Infinity)
     .filter(p => !statusFilter || p.status === statusFilter);
   const nextOf = (pid) => everyAll.find(x => x.p.id === pid);
-  const projHTML = projs.length ? projs.slice(0, 8).map(p => {
+  const projHTML = projs.length ? projs.map(p => {
     const nx = nextOf(p.id);
     return `<div class="d2-card" data-pid="${p.id}">
       <div class="top"><span class="dot" style="background:${p.color};width:10px;height:10px;border-radius:3px"></span><span class="nm">${esc(p.name)}</span>
@@ -1756,7 +1794,7 @@ function renderDashboard() {
       ${nx ? `<div class="next"><b>다음</b> ${esc(nx.s.title)} · ${ddayLabel(nx.due)}</div>` : ''}
     </div>`;
   }).join('') : `<div class="d2-empty">표시할 프로젝트가 없어요</div>`;
-  const projMore = projs.length > 8 ? `<span class="dash-more" data-kind="${dashProjScope === 'mine' ? 'proj-mine' : 'proj-all'}">더보기 (${projs.length})</span>` : '';
+  const projMore = '';
 
   const nToday = mineAll.filter(x => x.due === today).length;
   const nLate = mineAll.filter(x => x.due < today).length;
@@ -1777,7 +1815,7 @@ function renderDashboard() {
         <section>
           <div class="d2-sec-head"><h3>일정</h3>
             <div class="seg" id="seg-sched"><button data-v="mine" class="${dashSchedScope === 'mine' ? 'on' : ''}">내 일정</button><button data-v="all" class="${dashSchedScope === 'all' ? 'on' : ''}">전체</button></div></div>
-          ${schedHTML}${moreBtn}
+          <div class="d2-scroll">${schedHTML}</div>
         </section>
         <section>
           <div class="d2-sec-head"><h3>프로젝트</h3>
@@ -1788,7 +1826,7 @@ function renderDashboard() {
             <button class="d2-chip ${statusFilter === '보류' ? 'on' : ''}" data-status="보류">보류 ${counts.보류}</button>
             <button class="d2-chip ${statusFilter === '완료' ? 'on' : ''}" data-status="완료">완료 ${counts.완료}</button>
           </div>
-          ${projHTML}${projMore}
+          <div class="d2-scroll">${projHTML}</div>
         </section>
       </div>
     </div>`;
@@ -3378,6 +3416,19 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+/* ---------------- 다크 모드 ---------------- */
+function applyTheme(t) {
+  if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
+  const b = document.getElementById('btn-theme'); if (b) { b.textContent = t === 'dark' ? '☀️' : '🌙'; b.title = t === 'dark' ? '라이트 모드로' : '다크 모드로'; }
+}
+(function () { let t = 'light'; try { t = localStorage.getItem('plog-theme') === 'dark' ? 'dark' : 'light'; } catch (e) {} applyTheme(t); })();
+$('#btn-theme').onclick = () => {
+  const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('plog-theme', next); } catch (e) {}
+  applyTheme(next);
+};
+window.addEventListener('storage', (e) => { if (e.key === 'plog-theme') applyTheme(e.newValue === 'dark' ? 'dark' : 'light'); });
+
 /* ---------------- ⋯ 더보기 메뉴 ---------------- */
 $('#btn-more').onclick = (e) => { e.stopPropagation(); $('#more-pop').classList.toggle('open'); };
 document.addEventListener('click', (e) => { if (!e.target.closest('#more-wrap')) $('#more-pop').classList.remove('open'); });
@@ -3427,6 +3478,7 @@ window.api.onMaximizedChanged((isMax) => setMaxIcon(isMax));
 
 /* ---------------- render root ---------------- */
 function render() {
+  $('#main-scroll').classList.toggle('home-fixed', view === 'dashboard');
   renderSidebar();
   $('#btn-cal').classList.toggle('active', view === 'calendar');
   $('#btn-home').classList.toggle('active', view === 'dashboard');

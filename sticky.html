@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <title>스티커 메모</title>
+<script>try{if(localStorage.getItem('plog-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}
+window.addEventListener('storage',function(e){if(e.key==='plog-theme'){if(e.newValue==='dark')document.documentElement.setAttribute('data-theme','dark');else document.documentElement.removeAttribute('data-theme');}});</script>
 <style>
   * { box-sizing: border-box; }
   :root {
@@ -75,7 +77,7 @@
   .proj-picker-input { width: 100%; }
   .proj-picker-list {
     position: absolute; top: calc(100% + 3px); left: 0; right: 0; z-index: 20;
-    background: #fff; border: 1px solid var(--line-strong); border-radius: 6px;
+    background: var(--panel, #fff); border: 1px solid var(--line-strong); border-radius: 6px;
     max-height: 150px; overflow-y: auto; box-shadow: 0 6px 16px rgba(0,0,0,.08);
   }
   .proj-picker-item { padding: 6px 9px; cursor: pointer; font-size: 12px; }
@@ -90,7 +92,7 @@
 
   select, textarea, input {
     -webkit-app-region: no-drag; border: 1px solid var(--line-strong); border-radius: 6px;
-    background: #fff; font-size: 12px; padding: 6px 7px; font-family: inherit; color: var(--ink);
+    background: var(--panel, #fff); font-size: 12px; padding: 6px 7px; font-family: inherit; color: var(--ink);
   }
   select:focus, textarea:focus, input:focus { outline: none; border-color: var(--ink); }
   textarea { resize: vertical; line-height: 1.5; display: block; min-height: 44px; }
@@ -107,12 +109,18 @@
     align-items: center; justify-content: center; z-index: 50;
   }
   #confirm-bg.show { display: flex; }
-  #confirm-box { background: #fff; border-radius: 10px; padding: 16px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+  #confirm-box { background: var(--panel, #fff); border-radius: 10px; padding: 16px; width: 220px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
   #confirm-msg { font-size: 12px; line-height: 1.6; margin-bottom: 12px; color: var(--ink); }
   #confirm-actions { display: flex; justify-content: flex-end; gap: 6px; }
 
   ::-webkit-scrollbar { width: 6px; }
   ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 3px; }
+  html[data-theme="dark"] { color-scheme: dark;
+    --bg:#1B1C20; --card:#26272D; --line:#33343B; --line-strong:#4A4B53; --ink:#ECECEF; --ink-soft:#B6B6BE; --muted:#8F8F99; --accent:#6EA2FF; --danger:#FF6B70; --done:#6B6B74; --panel:#212227; --on-ink:#141416; }
+  html[data-theme="dark"] .cal-day-cell.selected { color: var(--on-ink); }
+  html[data-theme="dark"] .cal-day-cell.selected .cal-dot { background: var(--on-ink); }
+  html[data-theme="dark"] .btn-small-primary { color: var(--on-ink); }
+  html[data-theme="dark"] .entry-chk { background: var(--panel); color: var(--on-ink); }
 </style>
 </head>
 <body>
