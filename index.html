@@ -1441,7 +1441,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.9.1';
+const APP_VERSION = '1.9.2';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -4657,7 +4657,7 @@ function setupPresence(db, F, win) {
     const finish = (html) => { delete drafts[id]; const m = msgs.find(x => x.draft === id); if (m) { m.html = html; m.draft = null; } box.parentElement.innerHTML = html; scrollDown(); };
     const sync = () => { try { readDraft(box, d); } catch (e) {} };
     box.addEventListener('input', sync); box.addEventListener('change', sync);
-    const rerender = () => { readDraft(box, d); const holder = box.parentElement; holder.innerHTML = draftHTML(id, d); bindDraft(holder.querySelector('.bot-form')); scrollDown(); };
+    const rerender = () => { const holder = box.parentElement; holder.innerHTML = draftHTML(id, d); bindDraft(holder.querySelector('.bot-form')); scrollDown(); };
     const warn = () => {
       if (d.kind !== 'sched') return; readDraft(box, d);
       const w = box.querySelector('.bf-warnbox'); if (!w) return;
