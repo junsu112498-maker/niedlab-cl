@@ -1441,7 +1441,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -3497,7 +3497,7 @@ function openModal(p) {
   $('#modal-bg').classList.add('show');
   setTimeout(() => $('#m-name').focus(), 30);
 }
-function closeModal() { $('#modal-bg').classList.remove('show'); }
+function closeModal() { $('#modal-bg').classList.remove('show'); window.__botPendingAsg = null; }
 
 $('#m-cancel').onclick = closeModal;
 $('#modal-bg').onclick = (e) => { if (e.target.id === 'modal-bg') closeModal(); };
@@ -3535,6 +3535,8 @@ $('#m-save').onclick = () => {
   } else {
     const p = { id: uid(), ...fields, color: pickColor() };
     if (msClean.length) p.milestones = msClean;
+    if (window.__botPendingAsg && window.__botPendingAsg.length) { p.assignees = window.__botPendingAsg.map(x => ({ role: x.role, name: x.name })); }
+    window.__botPendingAsg = null;
     data.projects.push(p);
     sel = p.id; view = 'project';
   }
@@ -4137,6 +4139,612 @@ function setupPresence(db, F, win) {
     console.warn('Firebase 연결 실패 — 로컬 모드', e);
     window.cloudFailed('Firebase 라이브러리를 불러오지 못했어요: ' + (e && e.message || e));
   }
+})();
+</script>
+<style>
+  #bot-fab { position: fixed; right: 22px; bottom: 22px; z-index: 850; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); font-size: 22px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  #bot-fab.hide { display: none; }
+  #bot-panel { position: fixed; right: 22px; bottom: 22px; z-index: 860; width: 380px; height: min(600px, calc(100vh - 80px)); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); display: none; flex-direction: column; overflow: hidden; }
+  #bot-panel.show { display: flex; }
+  .bot-top { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .bot-top b { font-size: 14px; } .bot-sub { font-size: 11px; color: var(--ink-soft); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bot-top button { border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 12px; padding: 2px 4px; }
+  #bot-log { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .bot-b { display: flex; } .bot-b.me { justify-content: flex-end; }
+  .bot-b > div { max-width: 92%; font-size: 13px; line-height: 1.5; padding: 8px 11px; border-radius: 12px; word-break: break-word; }
+  .bot-b.me > div { background: var(--ink); color: var(--on-ink); border-bottom-right-radius: 4px; }
+  .bot-b.bot > div { background: var(--soft); border-bottom-left-radius: 4px; width: 92%; }
+  .bot-b ul { margin: 4px 0 6px 16px; padding: 0; } .bot-muted { color: var(--ink-soft); font-size: 12px; }
+  .bot-head { font-weight: 700; margin-bottom: 6px; }
+  .bot-item { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; margin-top: 5px; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
+  .bot-item:hover { border-color: var(--ink); } .bot-item.late { border-color: var(--red); }
+  .bot-it-body { min-width: 0; flex: 1; } .bot-it-t { font-weight: 600; font-size: 13px; } .bot-it-s, .bot-it-m { font-size: 11.5px; color: var(--ink-soft); margin-top: 1px; }
+  .bot-it-m { color: var(--ink); white-space: pre-wrap; }
+  .bot-dd { font-family: var(--mono); font-size: 10.5px; font-weight: 700; border: 1px solid var(--line2, var(--line)); border-radius: 5px; padding: 1px 5px; flex-shrink: 0; margin-top: 1px; }
+  .bot-item.late .bot-dd { color: var(--red); border-color: var(--red); }
+  .bot-dot { width: 10px; height: 10px; border-radius: 3px; margin-top: 4px; flex-shrink: 0; } .bot-st { font-size: 10.5px; color: var(--ink-soft); font-weight: 500; }
+  .bot-more { font-size: 11.5px; color: var(--ink-soft); margin-top: 6px; }
+  .bot-form label { display: block; font-size: 11.5px; color: var(--ink-soft); margin-top: 6px; }
+  .bot-form input:not([type=checkbox]), .bot-form select { display: block; width: 100%; box-sizing: border-box; margin-top: 2px; padding: 6px 8px; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--ink); font-family: inherit; }
+  .bf-sec { font-size: 11.5px; font-weight: 700; margin-top: 10px; } .bf-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; } .bf-row > * { flex: 1; min-width: 0; margin-top: 0 !important; }
+  .bf-row .bf-x { flex: 0 0 28px; border: 0; background: transparent; color: var(--ink-soft); cursor: pointer; font-size: 16px; }
+  .bf-add { margin-top: 5px; border: 1px dashed var(--line); background: transparent; color: var(--ink-soft); border-radius: 7px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
+  .bf-chk { display: flex !important; gap: 6px; align-items: center; } .bf-btns { display: flex; gap: 6px; margin-top: 12px; }
+  .bf-btns button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 7px 12px; font-size: 12.5px; cursor: pointer; }
+  .bf-btns .bf-save { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 700; }
+  .bot-warn { font-size: 11.5px; color: var(--red); margin-top: 5px; } .bot-hint { font-size: 11.5px; color: var(--ink-soft); margin-top: 4px; }
+  #bot-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 8px; }
+  .bot-chip { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+  .bot-in { display: flex; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--line); }
+  #bot-input { flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; font-size: 13px; background: var(--bg); color: var(--ink); font-family: inherit; }
+  #bot-send { border: 0; background: var(--ink); color: var(--on-ink); border-radius: 9px; padding: 0 14px; font-size: 13px; cursor: pointer; }
+  @media (max-width: 760px) { #bot-fab { right: 14px; bottom: 14px; } #bot-panel { right: 0; bottom: 0; left: 0; width: auto; height: 100%; border-radius: 0; border: 0; } #bot-input { font-size: 16px; } }
+</style>
+<script>
+/* ---------------- 업무 봇 (규칙 기반 · 조회 + 추가) ---------------- */
+(() => {
+  'use strict';
+  const $$ = (s, r) => (r || document).querySelector(s);
+  const addD = (ds, n) => { const d = new Date(ds + 'T00:00:00'); d.setDate(d.getDate() + n); return dstr(d); };
+  const mkDate = (y, m, d) => { if (m < 1 || m > 12 || d < 1 || d > 31) return null; const dt = new Date(y, m - 1, d); return dt.getMonth() === m - 1 ? dstr(dt) : null; };
+  const inferYear = (m, d) => { const t = todayStr(); const y = +t.slice(0, 4); let s = mkDate(y, m, d); if (!s) return null; if (s < addD(t, -45)) s = mkDate(y + 1, m, d); return s; };
+  const WD = { 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 };
+  const wdName = (ds) => '일월화수목금토'[new Date(ds + 'T00:00:00').getDay()];
+  const shortD = (ds) => { const d = new Date(ds + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}(${wdName(ds)})`; };
+  const weekStart = (ds) => addD(ds, -new Date(ds + 'T00:00:00').getDay());   // 일요일 시작
+
+  /* ---------- 날짜 ---------- */
+  function findDates(text) {
+    const used = new Array(text.length).fill(false);
+    const out = [];
+    const take = (m, date) => {
+      const s = m.index, e = m.index + m[0].length;
+      for (let i = s; i < e; i++) if (used[i]) return;
+      if (!date) return;
+      for (let i = s; i < e; i++) used[i] = true;
+      out.push({ s, e, date });
+    };
+    const t = todayStr();
+    let m;
+    const reFull = /(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/g;
+    while ((m = reFull.exec(text))) take(m, mkDate(+m[1], +m[2], +m[3]));
+    const reKo = /(\d{1,2})\s*월\s*(\d{1,2})\s*일?/g;
+    while ((m = reKo.exec(text))) take(m, inferYear(+m[1], +m[2]));
+    const reRel = /(다다음\s*주|다음\s*주|담주|이번\s*주|금주)?\s*([일월화수목금토])요일/g;
+    while ((m = reRel.exec(text))) {
+      const pre = (m[1] || '').replace(/\s/g, ''); const idx = WD[m[2]];
+      let d;
+      if (pre) { const add = pre === '이번주' || pre === '금주' ? 0 : pre === '다다음주' ? 14 : 7; d = addD(weekStart(t), add + idx); }
+      else { const cur = new Date(t + 'T00:00:00').getDay(); d = addD(t, (idx - cur + 7) % 7); }
+      take(m, d);
+    }
+    const reN = /(\d{1,3})\s*(일|주)\s*(뒤|후)/g;
+    while ((m = reN.exec(text))) take(m, addD(t, +m[1] * (m[2] === '주' ? 7 : 1)));
+    const reW = /(오늘|내일|모레|글피)/g;
+    while ((m = reW.exec(text))) take(m, addD(t, { 오늘: 0, 내일: 1, 모레: 2, 글피: 3 }[m[1]]));
+    const reSl = /(?<![\d.,])(\d{1,2})\s*[/.]\s*(\d{1,2})(?![\d])(?!\s*(?:차|동|세대|개|단지|호|층))/g;
+    while ((m = reSl.exec(text))) take(m, inferYear(+m[1], +m[2]));
+    return out.sort((a, b) => a.s - b.s);
+  }
+
+  /* ---------- 사람 ---------- */
+  const TITLE_AFTER = '(?:선임|책임|수석|매니저|파트장|이사|팀장|사원|대리|과장|차장|부장|실장|님|씨)';
+  function baseName(n) { return String(n || '').trim().split(/\s+/)[0]; }
+  function findPeople(text) {
+    const out = []; const me = currentUserName();
+    const names = [...new Set(data.members.map(m => m.name).filter(Boolean))];
+    for (const full of names) {
+      const b = baseName(full); if (b.length < 2) continue;
+      let from = 0, idx;
+      while ((idx = text.indexOf(b, from)) >= 0) {
+        let e = idx + b.length;
+        const after = text.slice(e).match(new RegExp('^\\s*' + TITLE_AFTER));
+        if (after) e += after[0].length;
+        let s = idx; let role = null;
+        const before = text.slice(Math.max(0, idx - 12), idx).match(/(CM|디자인팀\s*PM|설계팀\s*PM|PM|지원)\s*$/i);
+        if (before) { role = before[1].replace(/\s/g, '').replace(/^디자인팀PM$/i, '디자인팀PM').replace(/^설계팀PM$/i, '설계팀PM'); s = idx - before[0].length; }
+        out.push({ name: full, s, e, role });
+        from = e;
+      }
+    }
+    const reMe = /(^|\s)(내가|나의|제가|내|제|나)(?=\s|$)/g; let m;
+    while ((m = reMe.exec(text))) if (me) out.push({ name: me, s: m.index + m[1].length, e: m.index + m[0].length, role: null, isMe: true });
+    // 겹침 제거 + 같은 사람 한 번만
+    const seen = new Set(), res = [];
+    for (const p of out.sort((a, b) => a.s - b.s)) { if (seen.has(p.name)) continue; seen.add(p.name); res.push(p); }
+    return res;
+  }
+  function usualRole(name) {   // 기존 프로젝트에서 가장 많이 쓴 역할
+    const cnt = {};
+    for (const p of data.projects) for (const a of (p.assignees || [])) if (a.name === name) cnt[a.role] = (cnt[a.role] || 0) + 1;
+    const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+    return best ? best[0] : '지원';
+  }
+
+  /* ---------- 건설사 ---------- */
+  const BUILDERS = ['현대건설', '현대엔지니어링', '현대산업개발', 'HDC현대산업개발', '포스코이앤씨', '포스코건설', '포스코', '삼성물산', '대우건설', 'GS건설', 'DL이앤씨', 'DL건설', '대림산업', '롯데건설', 'SK에코플랜트', 'SK건설', '한화건설', '한화', '호반건설', '호반', '우미건설', '우미', '신영', '두산건설', '두산', '태영건설', '쌍용건설', '금호건설', '반도건설', '중흥건설', '대방건설', '계룡건설', '한양', '효성중공업', '코오롱글로벌', '제일건설', '부영', '한신공영', '동원개발', '라인건설', '서희건설', '신동아건설', '이수건설', '현대', '삼성', '대우', '롯데', '대림', '한화건설부문', '요진건설', '동부건설', '쌍용', '금호', '중흥', '대방', '계룡', '효성', '코오롱', '동문', '한라', '삼부토건', '남광토건', '진흥기업', 'KCC건설', '케이씨씨건설', '아이에스동서', '삼호', '일성', '대보건설', '화성산업', '태영'];
+  function knownCompanies() {
+    const set = new Set(); for (const p of data.projects) if (p.company) set.add(p.company.trim());
+    return [...set];
+  }
+  function findCompany(text) {
+    const cands = [];
+    for (const c of knownCompanies()) { const i = text.indexOf(c); if (i >= 0) cands.push({ name: c, s: i, e: i + c.length, known: true }); }
+    // 기존 회사 이름의 앞 토큰(예: "한화 건설부문" → "한화")
+    for (const c of knownCompanies()) for (const tk of c.split(/[\s·,]+/)) { if (tk.length >= 2) { const i = text.indexOf(tk); if (i >= 0) cands.push({ name: c, s: i, e: i + tk.length, known: true }); } }
+    for (const b of BUILDERS) { const i = text.indexOf(b); if (i >= 0) cands.push({ name: b, s: i, e: i + b.length, known: false }); }
+    const re = /([가-힣A-Za-z&]{2,}(?:건설|이앤씨|엔지니어링|물산|산업개발|에코플랜트|종합건설|건설부문))/g; let m;
+    while ((m = re.exec(text))) cands.push({ name: m[1], s: m.index, e: m.index + m[1].length, known: false });
+    if (!cands.length) return null;
+    cands.sort((a, b) => (b.e - b.s) - (a.e - a.s) || (b.known ? 1 : 0) - (a.known ? 1 : 0));
+    let best = cands[0];
+    // "포스코" 같은 짧은 말은 기존 데이터에 있는 정식 이름으로
+    const full = knownCompanies().find(c => c.includes(best.name) || best.name.includes(c));
+    if (full && !best.known) best = { ...best, name: full, known: true };
+    // 뒤에 붙은 "건설사/건설" 정리
+    const tail = text.slice(best.e).match(/^\s*(건설사|건설|시공사)(?=\s|$|[,，])/);
+    if (tail && !/건설$/.test(best.name)) best.e += tail[0].length;
+    return best;
+  }
+
+  /* ---------- 규모 (동 · 단지 · 세대) ---------- */
+  function findScale(text) {
+    const spans = []; const parts = {};
+    let m;
+    const reDong = /(\d[\d,]*)\s*개?\s*동(?![가-힣])/g;
+    while ((m = reDong.exec(text))) { parts.dong = `${m[1]}개동`; spans.push([m.index, m.index + m[0].length]); }
+    const reDan = /(\d[\d,]*)\s*(개)?\s*단지(?![가-힣])/g;
+    while ((m = reDan.exec(text))) { parts.dan = m[2] ? `${m[1]}개 단지` : `${m[1]}단지`; spans.push([m.index, m.index + m[0].length]); }
+    const reSe = /(\d[\d,]*)\s*세대(?![가-힣])/g;
+    while ((m = reSe.exec(text))) { parts.se = `${m[1]}세대`; spans.push([m.index, m.index + m[0].length]); }
+    const order = [parts.dan, parts.dong, parts.se].filter(Boolean);
+    return { scale: order.join(' · '), spans };
+  }
+
+  /* ---------- 단계(송부/납품) ---------- */
+  function findMsKeys(text) {
+    const out = []; let m;
+    const re = /(\d)\s*차\s*(?:송부|제출|발송)?|납품|리비전|현장\s*지원|송부/g;
+    while ((m = re.exec(text))) {
+      const w = m[0].replace(/\s/g, '');
+      let name;
+      if (/^\d차/.test(w)) name = `${w[0]}차 송부`;
+      else if (w === '납품') name = '납품';
+      else if (w === '리비전') name = '리비전';
+      else if (w === '현장지원') name = '현장지원';
+      else name = '송부';
+      out.push({ s: m.index, e: m.index + m[0].length, name });
+    }
+    return out;
+  }
+  function pairMilestones(text, dates) {
+    const keys = findMsKeys(text);
+    const seq = [...dates.map(d => ({ t: 'd', ...d })), ...keys.map(k => ({ t: 'k', ...k }))].sort((a, b) => a.s - b.s);
+    const run = (dir) => {   // dir 1: 단계 뒤의 날짜 / -1: 단계 앞의 날짜
+      const used = new Set(); const pairs = [];
+      const order = dir === 1 ? seq.map((_, i) => i) : seq.map((_, i) => seq.length - 1 - i);
+      for (const i of order) {
+        const it = seq[i]; if (it.t !== 'k') continue;
+        const nb = seq[i + dir];
+        if (nb && nb.t === 'd' && !used.has(nb) && (dir === 1 ? nb.s - it.e : it.s - nb.e) <= 14) { used.add(nb); pairs.push({ it, d: nb }); }
+      }
+      return { used, pairs };
+    };
+    const after = run(1), before = run(-1);
+    const pick = before.pairs.length > after.pairs.length ? before : after;
+    const ms = pick.pairs.sort((a, b) => a.it.s - b.it.s).map(x => ({ name: x.it.name, date: x.d.date }));
+    return { ms, usedDates: pick.used, keys: pick.pairs.map(x => x.it), allKeys: keys };
+  }
+
+  /* ---------- 프로젝트 매칭 ---------- */
+  const NOT_TOKEN = new Set(['프로젝트', '일정', '신축공사', '공사', '사업', '아파트', '단지', '납품', '송부', '리비전', '메모', '오늘', '내일', '일지', '개발', '조성사업', '신축']);
+  function projTokens(p) { return String(p.name || '').split(/[\s·,()\[\]_/]+/).filter(t => t.length >= 2 && !NOT_TOKEN.has(t)); }
+  function matchProjects(text, skipSpans) {
+    const low = text.toLowerCase(); const res = [];
+    for (const p of data.projects) {
+      const nm = String(p.name || '').toLowerCase();
+      let score = 0; const spans = [];
+      if (nm && low.includes(nm)) { score += 100 + nm.length; const i = low.indexOf(nm); spans.push([i, i + nm.length]); }
+      else {
+        const words = []; const reW = /[^\s,，·()\[\]/]+/g; let wm;
+        while ((wm = reW.exec(low))) if (wm[0].length >= 2 && !NOT_TOKEN.has(wm[0]) && !(skipSpans || []).some(([a, b]) => wm.index >= a && wm.index < b)) words.push({ w: wm[0], i: wm.index });
+        for (const tk of projTokens(p)) {
+          const tl = tk.toLowerCase();
+          const hit = words.find(x => tl.startsWith(x.w) || x.w === tl || (x.w.length >= tl.length && x.w.startsWith(tl)));
+          if (hit) { const L = Math.min(hit.w.length, tl.length); score += L; spans.push([hit.i, hit.i + hit.w.length]); }
+        }
+      }
+      if (score > 0) res.push({ p, score, spans });
+    }
+    res.sort((a, b) => b.score - a.score);
+    if (!res.length) return [];
+    const top = res[0].score;
+    return res.filter(r => r.score === top || r.score >= top * 0.8).slice(0, 6);
+  }
+
+  /* ---------- 문장 정리 ---------- */
+  const STOP = /(프로젝트|추가해\s*줘|추가해줘|추가\s*해주세요|추가해주세요|추가해|추가|등록해\s*줘|등록해줘|등록|만들어\s*줘|만들어줘|만들어|생성해\s*줘|생성|넣어\s*줘|넣어줘|넣어|잡아\s*줘|잡아줘|해\s*줘|해줘|해주세요|해\s*주세요|부탁|새로|신규|좀|건설사|시공사|규모|시작일|시작|부터|까지|일정|단계|담당자|담당|으로|에게|한테)/g;
+  function leftoverName(text, spans) {
+    const sp = spans.slice().sort((a, b) => a[0] - b[0]); let out = '', pos = 0;
+    for (const [a, b] of sp) { if (a > pos) out += text.slice(pos, a); out += '\u0001'; pos = Math.max(pos, b); }
+    out += text.slice(pos);
+    out = out.replace(STOP, '\u0001').replace(/[~∼\-–]\s*(?=\u0001|$)/g, '');
+    const chunks = out.split(/[\u0001,，、;]+/).map(c => c.replace(/(^|\s)(은|는|이|가|을|를|에|도|랑|과|와|하고|그리고|및)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim()).filter(c => c.length >= 2);
+    chunks.sort((a, b) => b.length - a.length);
+    return chunks[0] || '';
+  }
+
+  /* ---------- 의도 ---------- */
+  const isCreate = (t) => /(추가|등록|생성|입력)\s*(해|하|할|좀|줘|주|요|$)|만들어|넣어|잡아/.test(t);
+
+  /* ---------- 상태 ---------- */
+  let msgs = []; let drafts = {}; let draftSeq = 0;
+
+  /* ---------- 조회 ---------- */
+  function timeRange(text, dates) {
+    const t = todayStr(); let m;
+    if (dates.length >= 2 && /[~∼]|부터|까지|에서/.test(text)) return { from: dates[0].date, to: dates[1].date, label: `${shortD(dates[0].date)}~${shortD(dates[1].date)}` };
+    if (dates.length >= 1) {
+      const d = dates[0];
+      const lab = text.slice(d.s, d.e).replace(/\s/g, '');
+      if (/요일$/.test(lab) && !/주/.test(lab)) return { from: d.date, to: d.date, label: shortD(d.date) };
+      return { from: d.date, to: d.date, label: /^(오늘|내일|모레|글피)$/.test(lab) ? lab : shortD(d.date) };
+    }
+    if (/다다음\s*주/.test(text)) { const f = addD(weekStart(t), 14); return { from: f, to: addD(f, 6), label: '다다음 주' }; }
+    if (/다음\s*주|담주/.test(text)) { const f = addD(weekStart(t), 7); return { from: f, to: addD(f, 6), label: '다음 주' }; }
+    if (/이번\s*주|금주|이번주/.test(text)) return { from: t, to: addD(weekStart(t), 6), label: '이번 주' };
+    if (/다음\s*달|내달/.test(text)) { const d = new Date(t + 'T00:00:00'); const f = dstr(new Date(d.getFullYear(), d.getMonth() + 1, 1)); const e = dstr(new Date(d.getFullYear(), d.getMonth() + 2, 0)); return { from: f, to: e, label: '다음 달' }; }
+    if (/이번\s*달|금월/.test(text)) { const d = new Date(t + 'T00:00:00'); return { from: t, to: dstr(new Date(d.getFullYear(), d.getMonth() + 1, 0)), label: '이번 달' }; }
+    if ((m = text.match(/(\d{1,2})\s*월(?!\s*\d)/))) {
+      const mo = +m[1]; if (mo >= 1 && mo <= 12) {
+        let y = +t.slice(0, 4); if (new Date(y, mo, 0) < new Date(t + 'T00:00:00') && mo < new Date().getMonth() + 1 - 1) y++;
+        return { from: mkDate(y, mo, 1), to: dstr(new Date(y, mo, 0)), label: `${mo}월` };
+      }
+    }
+    if (/오늘/.test(text)) return { from: t, to: t, label: '오늘' };
+    if (/내일/.test(text)) { const d = addD(t, 1); return { from: d, to: d, label: '내일' }; }
+    return null;
+  }
+  const esc2 = (s) => esc(String(s == null ? '' : s));
+  const goProject = (pid) => { sel = pid; view = 'project'; tab = 'schedule'; render(); };
+
+  function itemHTML(it) {
+    const { s, p, due } = it; const late = due < todayStr();
+    return `<div class="bot-item ${late ? 'late' : ''}" data-pid="${p.id}"><span class="bot-dd">${ddayLabel(due)}</span>
+      <div class="bot-it-body"><div class="bot-it-t">${s._ms ? '🚩 ' : ''}${esc2(s.title)}</div>
+      <div class="bot-it-s">${esc2(p.name)} · ${fmtDate(s.date)}${isRange(s) ? ' — ' + fmtDate(s.endDate) : ''}${asgOf(s).length ? ' · ' + esc2(asgText(s)) : ''}</div></div></div>`;
+  }
+  function projItemHTML(p) {
+    const nm = projNextMs(p);
+    const sub = [p.company, p.scale, (p.assignees || []).map(a => a.name).join(', ')].filter(Boolean).join(' · ');
+    return `<div class="bot-item" data-pid="${p.id}"><span class="bot-dot" style="background:${p.color || '#888'}"></span>
+      <div class="bot-it-body"><div class="bot-it-t">${esc2(p.name)} <span class="bot-st">${esc2(p.status || '')}</span></div>
+      <div class="bot-it-s">${esc2(sub || '-')}${nm ? ` · 🚩 ${esc2(nm.name)} ${fmtShort(nm.date)}` : ''}</div></div></div>`;
+  }
+  function listReply(head, itemsHtml, total, max) {
+    let h = `<div class="bot-head">${head}</div>` + itemsHtml.slice(0, max).join('');
+    if (total > max) h += `<div class="bot-more">외 ${total - max}건 더 있어요 — 조건을 좁혀 물어보세요</div>`;
+    return h;
+  }
+  function summaryCard(p) {
+    const ms = msOf(p);
+    const sch = data.schedules.filter(s => s.projectId === p.id);
+    const open = sch.filter(s => !s.done).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const nx = open[0];
+    return `<div class="bot-head">📁 ${esc2(p.name)}</div><div class="bot-item" data-pid="${p.id}"><div class="bot-it-body">
+      <div class="bot-it-s">상태 ${esc2(p.status)}${p.company ? ' · 건설사 ' + esc2(p.company) : ''}${p.scale ? ' · 규모 ' + esc2(p.scale) : ''}</div>
+      <div class="bot-it-s">담당 ${esc2((p.assignees || []).map(a => `${a.name}(${a.role})`).join(', ') || '없음')}</div>
+      <div class="bot-it-s">시작 ${fmtDate(p.startDate) || '-'}${projEnd(p) ? ' · 마감 ' + fmtDate(projEnd(p)) + ' ' + ddayLabel(projEnd(p)) : ''}</div>
+      ${ms.length ? `<div class="bot-it-s">단계: ${ms.map(m => `${m.done ? '✅' : '🚩'}${esc2(m.name)} ${fmtShort(m.date)}`).join(' → ')}</div>` : ''}
+      <div class="bot-it-s">일정 ${sch.length}건(미완료 ${open.length})${nx ? ` · 다음: ${esc2(nx.title)} ${fmtShort(nx.date)}` : ''}</div></div></div>`;
+  }
+
+  function queryFlow(text) {
+    const me = currentUserName(); const t = todayStr();
+    const dates = findDates(text);
+    const people = findPeople(text);
+    const company = findCompany(text);
+    const skip = [];
+    people.forEach(p => skip.push([p.s, p.e])); dates.forEach(d => skip.push([d.s, d.e]));
+    const projs = matchProjects(text, skip);
+    const msKeys = findMsKeys(text);
+    const range = timeRange(text, dates);
+    const late = /지연|늦은|밀린|연체|놓친|못\s*한|기한\s*지난|마감\s*지난/.test(text);
+    const wantMemo = /메모|노트/.test(text), wantLog = /업무\s*일지|일지/.test(text);
+    const wantProj = /프로젝트|현장\s*목록|건설사/.test(text);
+    const wantCount = /몇\s*(개|건|명|곳)|개수|건수/.test(text);
+    const wantNext = /다음|언제|가장\s*빠른|제일\s*빠른|가까운|곧\b/.test(text);
+    const wantSched = /일정|스케줄|뭐\s*(있|해)|해야|할\s*일|할일|마감|제출|납기/.test(text);
+    const statusWord = (text.match(/진행\s*중|보류|완료/) || [])[0];
+    const who = people.map(p => p.name);
+    const whoLabel = people.map(p => p.isMe ? '내' : baseName(p.name)).join('·');
+    const bestProjs = projs.length && projs[0].score >= 2 ? projs : [];
+
+    // 1) 메모 / 업무일지
+    if (wantMemo || wantLog) {
+      const kw = leftoverName(text, [...skip, ...bestProjs.flatMap(r => r.spans)]).replace(/(메모|노트|업무\s*일지|일지|보여|검색|찾아|알려|뭐|있어|내용)/g, ' ').trim();
+      let rows = wantLog ? (data.worklogs || []).filter(worklogVisibleToMe).map(x => ({ ...x, kind: '업무일지' })) : (data.memos || []).map(x => ({ ...x, kind: '메모' }));
+      if (bestProjs.length) rows = rows.filter(x => bestProjs.some(r => r.p.id === x.projectId));
+      if (who.length) rows = rows.filter(x => who.includes(x.author));
+      if (range) rows = rows.filter(x => x.date >= range.from && x.date <= range.to);
+      if (kw.length >= 2) rows = rows.filter(x => String(x.text || '').toLowerCase().includes(kw.toLowerCase()));
+      rows.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+      const pm = {}; data.projects.forEach(p => pm[p.id] = p);
+      const head = `${esc2(wantLog ? '업무일지' : '메모')} ${rows.length}건`;
+      if (!rows.length) return { html: `${esc2(wantLog ? '업무일지' : '메모')}에서 찾지 못했어요.` };
+      return { html: listReply(head, rows.map(x => `<div class="bot-item" data-pid="${x.projectId}"><div class="bot-it-body"><div class="bot-it-t">${esc2((pm[x.projectId] || {}).name || '(삭제된 프로젝트)')}</div><div class="bot-it-s">${fmtDate(x.date)} · ${esc2(x.author || '')}</div><div class="bot-it-m">${esc2(String(x.text || '').slice(0, 140))}</div></div></div>`), rows.length, 8) };
+    }
+
+    // 2) 프로젝트 목록 (프로젝트/건설사/담당자 중심)
+    const scheduleish = late || range || msKeys.length || wantNext || wantSched;
+    if ((wantProj || ((company || statusWord) && !scheduleish) || (who.length && !scheduleish && /담당|맡|프로젝트/.test(text) && !bestProjs.length)) && !(bestProjs.length && !company && !who.length && !statusWord && !wantProj)) {
+      let list = data.projects.slice();
+      if (company) list = list.filter(p => (p.company || '').includes(company.name) || company.name.includes(p.company || '\u0000'));
+      if (who.length) list = list.filter(p => (p.assignees || []).some(a => who.includes(a.name)));
+      if (statusWord) list = list.filter(p => p.status === statusWord.replace(/\s/g, ''));
+      else if (!/완료/.test(text)) list = list.filter(p => p.status !== '완료');
+      if (bestProjs.length) list = list.filter(p => bestProjs.some(r => r.p.id === p.id));
+      const lab = [whoLabel && `${whoLabel} 담당`, company && company.name, statusWord].filter(Boolean).join(' · ');
+      if (wantCount) return { html: `${lab ? esc2(lab) + ' ' : ''}프로젝트는 <b>${list.length}개</b>예요.` };
+      if (!list.length) return { html: `${lab ? esc2(lab) + ' ' : ''}프로젝트를 찾지 못했어요.` };
+      list.sort((a, b) => (projEnd(a) || '9999').localeCompare(projEnd(b) || '9999'));
+      return { html: listReply(`${esc2(lab || '전체')} 프로젝트 ${list.length}개`, list.map(projItemHTML), list.length, 10) };
+    }
+
+    // 3) 프로젝트 이름만 → 요약 카드
+    if (bestProjs.length && !scheduleish && !who.length) {
+      if (bestProjs.length === 1 || bestProjs[0].score > (bestProjs[1] ? bestProjs[1].score : 0) * 1.5) return { html: summaryCard(bestProjs[0].p) };
+      return { html: listReply('어느 프로젝트인가요?', bestProjs.map(r => projItemHTML(r.p)), bestProjs.length, 6) };
+    }
+
+    // 4) 일정 / 단계
+    if (scheduleish || who.length || bestProjs.length || company) {
+      let items = collectUpcomingSchedules(false, Infinity);
+      if (who.length) items = items.filter(x => who.some(n => isMineSchedule(x.s, n)));
+      if (bestProjs.length) items = items.filter(x => bestProjs.some(r => r.p.id === x.p.id));
+      if (company) items = items.filter(x => (x.p.company || '').includes(company.name) || company.name.includes(x.p.company || '\u0000'));
+      if (msKeys.length) {
+        const wants = [...new Set(msKeys.map(k => k.name))];
+        items = items.filter(x => x.s._ms && wants.some(w => w === '송부' ? /송부/.test(x.s.title) : x.s.title.replace(/\s/g, '') === w.replace(/\s/g, '') || (x.s.title.includes(w))));
+      }
+      if (late) items = items.filter(x => x.due < t);
+      else if (range) items = items.filter(x => (x.s.date || x.due) <= range.to && x.due >= range.from);
+      else if (wantNext) items = items.filter(x => x.due >= t);
+      const parts = [whoLabel, company && company.name, bestProjs.length === 1 && bestProjs[0].p.name, range && range.label, late && '지연', msKeys.length && [...new Set(msKeys.map(k => k.name))].join('/'), '일정'].filter(Boolean);
+      const lab = parts.join(' ');
+      if (wantNext && !late && !range) {
+        if (!items.length) return { html: `${esc2(lab)} — 예정된 게 없어요.` };
+        if (bestProjs.length === 1 || who.length) return { html: listReply(`가장 가까운 ${esc2(lab)}`, items.slice(0, 1).map(itemHTML), 1, 1) };
+        const firstPer = []; const seen = new Set();
+        for (const x of items) { if (!seen.has(x.p.id)) { seen.add(x.p.id); firstPer.push(x); } }
+        return { html: listReply(`프로젝트별 가장 가까운 ${esc2(lab)}`, firstPer.map(itemHTML), firstPer.length, 10) };
+      }
+      if (wantCount) return { html: `${esc2(lab)}은 <b>${items.length}건</b>이에요.` };
+      if (!items.length) return { html: `${esc2(lab)} — 해당하는 게 없어요.` };
+      return { html: listReply(`${esc2(lab)} ${items.length}건`, items.map(itemHTML), items.length, 10) };
+    }
+
+    // 5) 일반 검색
+    const kw = text.replace(/(알려|보여|찾아|검색|줘|주세요|좀|해줘)/g, ' ').trim();
+    const rs = kw.length >= 2 ? collectSearchResults(kw) : [];
+    if (rs.length) return { html: listReply(`"${esc2(kw)}" 검색 ${rs.length}건`, rs.map(r => `<div class="bot-item" data-pid="${r.pid}"><div class="bot-it-body"><div class="bot-it-t">${esc2(r.title)}</div><div class="bot-it-s">${esc2([r.projName, fmtDate(r.date), r.snippet].filter(Boolean).join(' · '))}</div></div></div>`), rs.length, 8) };
+    return { html: HELP };
+  }
+  const HELP = `잘 못 알아들었어요 😅 이렇게 물어보세요.<ul><li>이번 주 내 일정 / 지연 일정</li><li>파주 다음 납품일</li><li>송세린 담당 프로젝트</li><li>12월 1차 송부</li><li>우미건설 프로젝트</li><li>부산 문현 메모</li></ul>추가는 이렇게: <i>포스코 천안 부성1구역 12개동 송세린 담당 12/20 1차 송부 1/30 납품 추가해줘</i>`;
+
+  /* ---------- 추가 (미리보기 후 저장) ---------- */
+  function parseCreate(text) {
+    const dates = findDates(text);
+    const people = findPeople(text);
+    const company = findCompany(text);
+    const sc = findScale(text);
+    const pk = pairMilestones(text, dates);
+    const spans = [];
+    dates.forEach(d => spans.push([d.s, d.e])); people.forEach(p => spans.push([p.s, p.e]));
+    if (company) spans.push([company.s, company.e]);
+    sc.spans.forEach(s => spans.push(s));
+    pk.allKeys.forEach(k => spans.push([k.s, k.e]));
+    const skip = spans.slice();
+    const projs = matchProjects(text, skip);
+    const bestProj = projs.length && projs[0].score >= 2 ? projs : [];
+    const hasProjWord = /프로젝트/.test(text);
+    const hasSchedWord = /일정|스케줄|미팅|회의|방문|제출|보고/.test(text);
+    let kind;
+    if (hasProjWord || sc.scale || company) kind = 'project';
+    else if (bestProj.length && pk.ms.length && !hasSchedWord) kind = 'ms';
+    else if (hasSchedWord || (bestProj.length && dates.length)) kind = 'sched';
+    else kind = pk.ms.length ? 'project' : 'project';
+    const asg = people.map(p => ({ name: p.name, role: p.role || usualRole(p.name) }));
+    const personal = /개인/.test(text);
+    if (kind === 'project') {
+      const startM = text.match(/(시작일?\s*)/);
+      let start = '';
+      for (const d of dates) { if (pk.usedDates.has(d)) continue; start = d.date; break; }
+      const name = leftoverName(text, spans.concat(personal ? [] : []));
+      return { kind, name, company: company ? company.name : '', scale: sc.scale, status: '진행중', startDate: start || todayStr(), assignees: asg, milestones: pk.ms.map(m => ({ ...m })), startGuessed: !start };
+    }
+    if (kind === 'ms') {
+      return { kind, pid: bestProj[0].p.id, cands: bestProj.map(r => r.p.id), milestones: pk.ms.map(m => ({ ...m })) };
+    }
+    // sched
+    const pSpans = bestProj.length ? bestProj[0].spans : [];
+    const ds = dates.filter(d => !pk.usedDates.has(d));
+    const title = leftoverName(text, spans.concat(pSpans));
+    const rg = ds.length >= 2 && /[~∼]|부터|까지|에서/.test(text);
+    let date = ds[0] ? ds[0].date : '', end = rg ? ds[1].date : '';
+    if (end && end < date) [date, end] = [end, date];
+    return { kind: 'sched', pid: bestProj.length ? bestProj[0].p.id : '', cands: bestProj.map(r => r.p.id), title, date, end, assignees: asg.map(a => a.name), personal };
+  }
+
+  function projOptions(sel0) {
+    return `<option value="">프로젝트 선택…</option>` + data.projects.filter(p => p.status !== '완료').map(p => `<option value="${p.id}" ${p.id === sel0 ? 'selected' : ''}>${esc2(p.name)}</option>`).join('');
+  }
+  function roleSel(cur) { return roleOptionsHTML(cur); }
+  function memberSel(cur) { return data.members.map(m => `<option ${m.name === cur ? 'selected' : ''}>${esc2(m.name)}</option>`).join(''); }
+  function msNameOptions(cur) { const o = [...MS_PRESETS]; if (cur && !o.includes(cur)) o.unshift(cur); return o.map(n => `<option ${n === cur ? 'selected' : ''}>${esc2(n)}</option>`).join(''); }
+
+  function draftHTML(id, d) {
+    if (d.kind === 'project') {
+      const dup = data.projects.some(p => p.name === d.name && d.name);
+      return `<div class="bot-head">이 내용으로 새 프로젝트를 만들까요?</div><div class="bot-form" data-draft="${id}">
+        <label>프로젝트명<input class="bf-name" value="${esc2(d.name)}" placeholder="(못 찾았어요 — 입력해 주세요)"></label>
+        ${dup ? '<div class="bot-warn">같은 이름의 프로젝트가 이미 있어요</div>' : ''}
+        <label>건설사<input class="bf-company" value="${esc2(d.company)}" placeholder="예) 포스코이앤씨"></label>
+        <label>규모<input class="bf-scale" value="${esc2(d.scale)}" placeholder="예) 24개동 · 2,568세대 / 3개 단지"></label>
+        <label>시작일<input type="date" class="bf-start" value="${d.startDate}"></label>${d.startGuessed ? '<div class="bot-hint">시작일을 못 찾아서 오늘로 넣었어요</div>' : ''}
+        <div class="bf-sec">담당자</div><div class="bf-asg">${d.assignees.map((a, i) => `<div class="bf-row" data-i="${i}"><select class="bf-an">${memberSel(a.name)}</select><select class="bf-ar">${roleSel(a.role)}</select><button type="button" class="bf-x" data-k="asg">×</button></div>`).join('') || '<div class="bot-hint">못 찾았어요</div>'}</div>
+        <button type="button" class="bf-add" data-k="asg">+ 담당자</button>
+        <div class="bf-sec">단계</div><div class="bf-ms">${d.milestones.map((m, i) => `<div class="bf-row" data-i="${i}"><select class="bf-mn">${msNameOptions(m.name)}</select><input type="date" class="bf-md" value="${m.date}"><button type="button" class="bf-x" data-k="ms">×</button></div>`).join('') || '<div class="bot-hint">없어요 (프로젝트 화면에서 추가할 수 있어요)</div>'}</div>
+        <button type="button" class="bf-add" data-k="ms">+ 단계</button>
+        <div class="bf-btns"><button type="button" class="bf-save">저장</button><button type="button" class="bf-modal">양식에서 수정</button><button type="button" class="bf-cancel">취소</button></div></div>`;
+    }
+    if (d.kind === 'ms') {
+      return `<div class="bot-head">프로젝트에 단계를 추가할까요?</div><div class="bot-form" data-draft="${id}">
+        <label>프로젝트<select class="bf-proj">${projOptions(d.pid)}</select></label>
+        <div class="bf-sec">단계</div><div class="bf-ms">${d.milestones.map((m, i) => `<div class="bf-row" data-i="${i}"><select class="bf-mn">${msNameOptions(m.name)}</select><input type="date" class="bf-md" value="${m.date}"><button type="button" class="bf-x" data-k="ms">×</button></div>`).join('')}</div>
+        <button type="button" class="bf-add" data-k="ms">+ 단계</button>
+        <div class="bf-btns"><button type="button" class="bf-save">저장</button><button type="button" class="bf-cancel">취소</button></div></div>`;
+    }
+    return `<div class="bot-head">이 일정을 추가할까요?</div><div class="bot-form" data-draft="${id}">
+      <label>프로젝트<select class="bf-proj">${projOptions(d.pid)}</select></label>${d.pid ? '' : '<div class="bot-warn">프로젝트를 못 찾았어요. 골라 주세요</div>'}
+      <label>제목<input class="bf-title" value="${esc2(d.title)}" placeholder="(못 찾았어요 — 입력해 주세요)"></label>
+      <label>날짜<input type="date" class="bf-date" value="${d.date}"></label><label>종료일(선택)<input type="date" class="bf-end" value="${d.end || ''}"></label>
+      ${d.date ? '' : '<div class="bot-warn">날짜를 못 찾았어요</div>'}
+      <div class="bf-sec">담당자</div><div class="bf-asg">${(d.assignees || []).map((a, i) => `<div class="bf-row" data-i="${i}"><select class="bf-an">${memberSel(a)}</select><button type="button" class="bf-x" data-k="asg">×</button></div>`).join('') || '<div class="bot-hint">없음</div>'}</div>
+      <button type="button" class="bf-add" data-k="asg">+ 담당자</button>
+      <label class="bf-chk"><input type="checkbox" class="bf-personal" ${d.personal ? 'checked' : ''}> 개인 일정</label>
+      <div class="bf-warnbox"></div>
+      <div class="bf-btns"><button type="button" class="bf-save">저장</button><button type="button" class="bf-cancel">취소</button></div></div>`;
+  }
+
+  function readDraft(box, d) {   // 화면 입력값 → draft
+    const v = (c) => { const e = box.querySelector(c); return e ? e.value : ''; };
+    if (d.kind === 'project') {
+      d.name = v('.bf-name').trim(); d.company = v('.bf-company').trim(); d.scale = v('.bf-scale').trim(); d.startDate = v('.bf-start');
+      d.assignees = [...box.querySelectorAll('.bf-asg .bf-row')].map(r => ({ name: r.querySelector('.bf-an').value, role: r.querySelector('.bf-ar').value }));
+    } else if (d.kind === 'sched') {
+      d.pid = v('.bf-proj'); d.title = v('.bf-title').trim(); d.date = v('.bf-date'); d.end = v('.bf-end');
+      d.assignees = [...box.querySelectorAll('.bf-asg .bf-row')].map(r => r.querySelector('.bf-an').value);
+      d.personal = !!(box.querySelector('.bf-personal') || {}).checked;
+    } else d.pid = v('.bf-proj');
+    if (d.kind !== 'sched') d.milestones = [...box.querySelectorAll('.bf-ms .bf-row')].map(r => ({ name: r.querySelector('.bf-mn').value, date: r.querySelector('.bf-md').value }));
+  }
+
+  function bindDraft(box) {
+    const id = box.dataset.draft; const d = drafts[id]; if (!d) return;
+    const finish = (html) => { delete drafts[id]; const m = msgs.find(x => x.draft === id); if (m) { m.html = html; m.draft = null; } box.parentElement.innerHTML = html; scrollDown(); };
+    const sync = () => { try { readDraft(box, d); } catch (e) {} };
+    box.addEventListener('input', sync); box.addEventListener('change', sync);
+    const rerender = () => { readDraft(box, d); const holder = box.parentElement; holder.innerHTML = draftHTML(id, d); bindDraft(holder.querySelector('.bot-form')); scrollDown(); };
+    const warn = () => {
+      if (d.kind !== 'sched') return; readDraft(box, d);
+      const w = box.querySelector('.bf-warnbox'); if (!w) return;
+      const names = d.assignees || []; let h = '';
+      if (d.date && names.length) h += loadWarnings(d.date, d.end, names, null).map(x => `⚠ ${esc2(x.name)}: ${x.text}`).join('<br>');
+      if (d.pid && d.title && data.schedules.some(s => s.projectId === d.pid && s.date === d.date && s.title === d.title)) h += (h ? '<br>' : '') + '⚠ 같은 일정이 이미 있어요';
+      w.innerHTML = h ? `<div class="bot-warn">${h}</div>` : '';
+    };
+    box.querySelectorAll('.bf-add').forEach(b => b.onclick = () => {
+      readDraft(box, d);
+      if (b.dataset.k === 'asg') { const first = data.members[0] && data.members[0].name; if (d.kind === 'sched') d.assignees.push(currentUserName() || first); else d.assignees.push({ name: currentUserName() || first, role: usualRole(currentUserName() || first) }); }
+      else d.milestones.push({ name: '납품', date: todayStr() });
+      rerender();
+    });
+    box.querySelectorAll('.bf-x').forEach(b => b.onclick = () => { readDraft(box, d); const i = +b.closest('.bf-row').dataset.i; (b.dataset.k === 'asg' ? d.assignees : d.milestones).splice(i, 1); rerender(); });
+    box.querySelectorAll('input,select').forEach(e => { if (e.classList.contains('bf-proj') || e.classList.contains('bf-an') || e.classList.contains('bf-date') || e.classList.contains('bf-end') || e.classList.contains('bf-title')) e.addEventListener('change', warn); });
+    warn();
+    box.querySelector('.bf-cancel').onclick = () => finish('<span class="bot-muted">취소했어요.</span>');
+    const mb = box.querySelector('.bf-modal');
+    if (mb) mb.onclick = () => {
+      readDraft(box, d);
+      finish('<span class="bot-muted">새 프로젝트 창에서 이어서 입력하세요.</span>');
+      openModal({ name: d.name, company: d.company, scale: d.scale, status: '진행중', startDate: d.startDate, milestones: d.milestones.filter(m => m.date).map(m => ({ id: uid(), name: m.name, date: m.date })) });
+      $('#m-title').textContent = '새 프로젝트'; window.__botPendingAsg = d.assignees.slice();
+      setPanel(false);
+    };
+    box.querySelector('.bf-save').onclick = async () => {
+      readDraft(box, d);
+      const done = finish;
+      if (d.kind === 'project') {
+        if (!d.name) { box.querySelector('.bf-name').focus(); return; }
+        const p = { id: uid(), name: d.name, company: d.company, scale: d.scale, status: '진행중', startDate: d.startDate || todayStr(), endDate: '', mainFolder: '', workFolder: '', designFolder: '', color: pickColor() };
+        const asg = []; for (const a of d.assignees) if (a.name && !asg.some(x => x.name === a.name)) asg.push({ role: a.role, name: a.name });
+        if (asg.length) p.assignees = asg;
+        const ms = d.milestones.filter(m => m.name && m.date).map(m => ({ id: uid(), name: m.name, date: m.date }));
+        if (ms.length) p.milestones = ms;
+        data.projects.push(p); persist(); render();
+        done(`✅ 프로젝트를 만들었어요.<div class="bot-item" data-pid="${p.id}"><span class="bot-dot" style="background:${p.color}"></span><div class="bot-it-body"><div class="bot-it-t">${esc2(p.name)}</div><div class="bot-it-s">${esc2([p.company, p.scale].filter(Boolean).join(' · ') || '눌러서 열기')}</div></div></div>`);
+      } else if (d.kind === 'ms') {
+        const p = data.projects.find(x => x.id === d.pid); if (!p) { await showAlert('프로젝트를 선택하세요.'); return; }
+        const ms = d.milestones.filter(m => m.name && m.date); if (!ms.length) { await showAlert('단계와 날짜를 넣어 주세요.'); return; }
+        p.milestones = (p.milestones || []).concat(ms.map(m => ({ id: uid(), name: m.name, date: m.date })));
+        persist(); render();
+        done(`✅ "${esc2(p.name)}"에 단계 ${ms.length}개를 추가했어요.<div class="bot-item" data-pid="${p.id}"><div class="bot-it-body"><div class="bot-it-s">${ms.map(m => esc2(m.name) + ' ' + fmtShort(m.date)).join(' · ')}</div></div></div>`);
+      } else {
+        const p = data.projects.find(x => x.id === d.pid); if (!p) { await showAlert('프로젝트를 선택하세요.'); return; }
+        if (!d.title) { box.querySelector('.bf-title').focus(); return; }
+        if (!d.date) { await showAlert('날짜를 입력하세요.'); return; }
+        let end = d.end; if (end && end < d.date) { await showAlert('종료일이 시작일보다 빠릅니다.'); return; } if (end === d.date) end = '';
+        const s = { id: uid(), projectId: p.id, date: d.date, title: d.title, content: '', done: false, author: currentUserName(), isPersonal: !!d.personal };
+        const as = [...new Set((d.assignees || []).filter(Boolean))]; if (as.length) s.assignees = as; if (end) s.endDate = end;
+        data.schedules.push(s); persist(); render();
+        done(`✅ 일정을 추가했어요.<div class="bot-item" data-pid="${p.id}"><div class="bot-it-body"><div class="bot-it-t">${esc2(s.title)}</div><div class="bot-it-s">${esc2(p.name)} · ${fmtDate(s.date)}${end ? ' — ' + fmtDate(end) : ''}${as.length ? ' · ' + esc2(as.join(', ')) : ''}</div></div></div>`);
+      }
+    };
+  }
+
+  /* ---------- 화면 ---------- */
+  const fab = document.createElement('button'); fab.id = 'bot-fab'; fab.title = '업무 봇'; fab.textContent = '💬';
+  const panel = document.createElement('div'); panel.id = 'bot-panel';
+  panel.innerHTML = `<div class="bot-top"><b>업무 봇</b><span class="bot-sub">앱 안의 자료에서 찾고, 추가도 해줘요</span><button id="bot-clear" title="대화 지우기">지우기</button><button id="bot-close" title="닫기">✕</button></div>
+    <div id="bot-log"></div>
+    <div id="bot-chips"></div>
+    <div class="bot-in"><input id="bot-input" placeholder="예) 파주 다음 납품일 / 이번 주 내 일정" autocomplete="off"><button id="bot-send">보내기</button></div>`;
+  document.body.appendChild(fab); document.body.appendChild(panel);
+  const log = panel.querySelector('#bot-log'), input = panel.querySelector('#bot-input');
+  function scrollDown() { log.scrollTop = log.scrollHeight; }
+  function setPanel(on) { panel.classList.toggle('show', on); fab.classList.toggle('hide', on); if (on) { setTimeout(() => input.focus(), 40); scrollDown(); } }
+  window.botOpen = setPanel;
+  fab.onclick = () => setPanel(true);
+  panel.querySelector('#bot-close').onclick = () => setPanel(false);
+  panel.querySelector('#bot-clear').onclick = () => { msgs = []; drafts = {}; renderLog(); };
+  const CHIPS = ['이번 주 내 일정', '지연 일정', '내 프로젝트', '다음 납품일'];
+  panel.querySelector('#bot-chips').innerHTML = CHIPS.map(c => `<button class="bot-chip">${c}</button>`).join('');
+  panel.querySelectorAll('.bot-chip').forEach(b => b.onclick = () => send(b.textContent));
+
+  function renderLog() {
+    log.innerHTML = msgs.length ? '' : `<div class="bot-b bot"><div>안녕하세요! 프로젝트·일정·단계·메모를 찾아드리고, <b>추가</b>도 해드려요.<br><span class="bot-muted">예) 파주 다음 납품일 · 송세린 이번 주 · 포스코 천안 12개동 12/20 1차 송부 추가해줘</span></div></div>`;
+    for (const m of msgs) {
+      const div = document.createElement('div'); div.className = 'bot-b ' + (m.who);
+      div.innerHTML = m.who === 'me' ? `<div>${esc2(m.text)}</div>` : `<div>${m.draft && drafts[m.draft] ? draftHTML(m.draft, drafts[m.draft]) : m.html}</div>`;
+      log.appendChild(div);
+    }
+    log.querySelectorAll('.bot-form').forEach(bindDraft);
+    scrollDown();
+  }
+  log.addEventListener('click', (e) => {
+    const it = e.target.closest('.bot-item'); if (!it || e.target.closest('.bot-form')) return;
+    goProject(it.dataset.pid); if (innerWidth < 760) setPanel(false);
+  });
+
+  function send(text) {
+    text = String(text || '').trim(); if (!text) return;
+    msgs.push({ who: 'me', text }); input.value = '';
+    let html, did = null;
+    try {
+      if (isCreate(text)) {
+        const d = parseCreate(text); const id = 'd' + (++draftSeq); drafts[id] = d;
+        html = draftHTML(id, d); did = id;
+      } else html = queryFlow(text).html;
+    } catch (err) { console.error(err); html = '앗, 처리 중에 문제가 생겼어요. 다른 말로 다시 물어봐 주세요.'; }
+    msgs.push({ who: 'bot', html, draft: did });
+    if (msgs.length > 40) msgs = msgs.slice(-40);
+    renderLog();
+  }
+  window.botAsk = send; window.__botParse = parseCreate; window.__botDrafts = () => drafts;
+  panel.querySelector('#bot-send').onclick = () => send(input.value);
+  input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) send(input.value); if (e.key === 'Escape') setPanel(false); };
+  renderLog();
 })();
 </script>
 </body>
