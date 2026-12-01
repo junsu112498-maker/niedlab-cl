@@ -1441,7 +1441,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.9.0';
+const APP_VERSION = '1.9.1';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -4801,6 +4801,7 @@ function setupPresence(db, F, win) {
       })
     };
   }
+  const normBar = (t) => String(t || '').replace(/[납남][품푸풍]/g, '납품').replace(/(\d)\s*[자치]/g, '$1차').replace(/리비[젼전]/g, '리비전').replace(/현장\s*지[원윈]/g, '현장지원');   // 막대 속 글자의 흔한 오인식 보정
   const cleanT = (t) => String(t || '').replace(/[^가-힣A-Za-z0-9\s\-./&]/g, '').replace(/\s+/g, ' ').trim();
   function cellFilled(cv, x0, x1, yc, hh) {
     const W = cv.width, H = cv.height; x0 = Math.max(0, Math.round(x0)); x1 = Math.min(W, Math.round(x1));
@@ -4869,20 +4870,32 @@ function setupPresence(db, F, win) {
     if (L('cm') && L('pm') && !L('part')) labs.push({ key: 'part', c: L('pm').c + (L('pm').c - L('cm').c) });   // 못 읽은 "참여자" 칸은 CM→PM 간격으로 추정
     if (L('part') && !L('stat')) labs.push({ key: 'stat', c: (L('part').c + weekLeft) / 2 });
     const drafts = []; const hh = Math.max(3, mh * 0.3);
-    for (let i = hi + 1; i < rows.length; i++) {
-      const r = rows[i]; const col = {};
-      for (const c of r.cells) {
-        const cc = (c.x0 + c.x1) / 2; if (cc >= weekLeft) continue;
-        const l = labs.reduce((b, x) => (!b || Math.abs(x.c - cc) < Math.abs(b.c - cc)) ? x : b, null);
-        if (l) col[l.key] = ((col[l.key] || '') + ' ' + c.t).trim();
+    const colOf = (c) => { const cc = (c.x0 + c.x1) / 2; return labs.reduce((b, x) => (!b || Math.abs(x.c - cc) < Math.abs(b.c - cc)) ? x : b, null); };
+    const siteOf = (r) => { const t = cleanT(r.cells.filter(c => (c.x0 + c.x1) / 2 < weekLeft && colOf(c).key === 'site').map(c => c.t).join(' ')); return /[가-힣]{2,}/.test(t.replace(/\s/g, '')) ? t : ''; };
+    const siteIdx = []; for (let i = hi + 1; i < rows.length; i++) if (siteOf(rows[i])) siteIdx.push(i);
+    const flat = []; groups.forEach((g, gi) => g.forEach(w => flat.push({ gi, n: w.n, c: w.c })));
+    const weekEnd = (m, y, n) => { const s0 = impWeekDate(y, m, n); const dt = new Date(s0 + 'T00:00:00'); dt.setDate(dt.getDate() + 4); const last = new Date(y, m, 0); let e = dt > last ? dstr(last) : dstr(dt); return e < s0 ? s0 : e; };
+    siteIdx.forEach((i, k) => {
+      const r = rows[i]; const block = rows.slice(i, (siteIdx[k + 1] != null ? siteIdx[k + 1] : rows.length));
+      const col = {}; const barTexts = []; const scaleTxt = [];
+      for (const rr of block) for (const c of rr.cells) {
+        const cc = (c.x0 + c.x1) / 2;
+        if (cc >= weekLeft) { const nt = normBar(c.t); if (findMsKeys(nt).length) barTexts.push({ t: nt, c: cc }); continue; }
+        const l = colOf(c); if (l) col[l.key] = ((col[l.key] || '') + ' ' + c.t).trim();
+        if (l && l.key !== 'site' && /\d\s*(?:개\s*)?(?:동|단지)|세대/.test(c.t)) scaleTxt.push(c.t);   // 규모는 진행현황 칸(보통 아래쪽)에 적혀 있지만, 글자가 왼쪽 정렬이라 칸이 어긋나도 내용으로 찾는다
       }
-      const siteRaw = cleanT(col.site); if (!/[가-힣]{2,}/.test(siteRaw.replace(/\s/g, ''))) continue;   // 한글 두 글자 이상이 있어야 현장명으로 본다 (잘린 줄·잡음 제외)
+      const siteRaw = siteOf(r);
       // 건설사 / 현장명
       const cp = findCompany(siteRaw); let company = '', name = siteRaw;
       if (cp) { company = cp.name; name = (siteRaw.slice(0, cp.s) + ' ' + siteRaw.slice(cp.e)).replace(/\s+/g, ' ').trim() || siteRaw; }
       else {   // "포스 코 부산문현"처럼 글자 사이가 벌어져 읽힌 경우: 공백을 빼고 맨 앞 건설사를 찾는다
         const comp = siteRaw.replace(/\s/g, ''); const c2 = findCompany(comp);
-        if (c2 && c2.s === 0 && c2.e < comp.length) { company = c2.name; let cnt = 0, k = 0; while (k < siteRaw.length && cnt < c2.e) { if (!/\s/.test(siteRaw[k])) cnt++; k++; } name = siteRaw.slice(k).trim(); }
+        if (c2 && c2.s === 0 && c2.e < comp.length) { company = c2.name; let cnt = 0, q = 0; while (q < siteRaw.length && cnt < c2.e) { if (!/\s/.test(siteRaw[q])) cnt++; q++; } name = siteRaw.slice(q).trim(); }
+        else {   // 앞부분이 깨져 읽힌 경우("스코 부산문현"): 첫 단어가 건설사 이름의 일부(2글자 이상)이면 그 건설사로 본다
+          const tk = siteRaw.split(/\s+/)[0]; const pool = [...knownCompanies(), ...BUILDERS];
+          const hit = tk.length >= 2 && tk.length < siteRaw.replace(/\s/g, '').length ? pool.filter(b => b.length >= 3 && b.length <= tk.length + 1 && b.includes(tk)).sort((x, y) => x.length - y.length)[0] : null;
+          if (hit) { company = hit; name = siteRaw.slice(tk.length).trim() || siteRaw; }
+        }
       }
       // 담당자
       const asg = []; const addP = (txt, role) => {
@@ -4891,24 +4904,32 @@ function setupPresence(db, F, win) {
         for (const tk of rest.split(/[\s,/·]+/)) if (/^[가-힣]{2,4}$/.test(tk) && !asg.some(a => baseName(a.name) === tk)) asg.push({ name: tk, role });
       };
       addP(col.cm, 'CM'); addP(col.pm, '디자인팀PM'); addP(col.part, '설계팀PM');
+      // 규모 = 진행현황 칸 안(아래쪽 줄 포함)에 적힌 "4개동 / 2개 단지 / 1,200세대"
+      const sc = findScale(scaleTxt.join(', ').replace(/[|ㅣ]/g, ' ')).scale;
       // 기간 = 색칠된 주 칸
-      let start = '', end = ''; const grid = [];
-      groups.forEach((g, gi) => {
-        let cells = '';
-        for (const w of g) {
-          const f = cellFilled(cv, w.c - sp * 0.3, w.c + sp * 0.3, r.yc, hh);
-          cells += f ? '■' : '□';
-          if (f) {
-            const { m, y } = gm[gi]; const s = impWeekDate(y, m, w.n);
-            const dt = new Date(s + 'T00:00:00'); dt.setDate(dt.getDate() + 4);
-            const lastDay = new Date(y, m, 0); let e = dt > lastDay ? dstr(lastDay) : dstr(dt); if (e < s) e = s;
-            if (!start || s < start) start = s; if (!end || e > end) end = e;
-          }
-        }
-        grid.push(`${gm[gi].m}월 ${g.map((w, k) => cells[k] + w.n).join(' ')}`);
-      });
-      drafts.push({ kind: 'project', name, company, scale: '', status: '진행중', startDate: start || todayStr(), endDate: end, assignees: asg, milestones: [], startGuessed: !start, note: `읽은 주 칸: ${grid.join(' / ')}${guessedMonth ? ' (월을 못 찾아 이번 달로 가정했어요)' : ''}${start ? '' : ' — 색칠된 칸을 못 찾았어요'}` });
-    }
+      const cols = flat.map(w => ({ ...w, f: cellFilled(cv, w.c - sp * 0.3, w.c + sp * 0.3, r.yc, hh) }));
+      let start = '', end = '';
+      cols.forEach(w => { if (!w.f) return; const { m, y } = gm[w.gi]; const s0 = impWeekDate(y, m, w.n), e0 = weekEnd(m, y, w.n); if (!start || s0 < start) start = s0; if (!end || e0 > end) end = e0; });
+      // 단계 = 색칠된 막대 안에 적힌 글자 ("1차", "납품"…). 막대 안 글자들이 막대를 나눠 차지한다고 보고, 각 글자가 차지하는 마지막 주의 금요일을 날짜로 한다
+      const ms = [];
+      let ci = 0;
+      while (ci < cols.length) {
+        if (!cols[ci].f) { ci++; continue; }
+        let cj = ci; while (cj + 1 < cols.length && cols[cj + 1].f) cj++;
+        const lo = cols[ci].c - sp / 2, hi2 = cols[cj].c + sp / 2;
+        const ts = barTexts.filter(t => t.c >= lo && t.c <= hi2).flatMap(t => findMsKeys(t.t).map(kk => ({ name: kk.name === '송부' ? '송부' : kk.name, c: t.c }))).sort((a, b) => a.c - b.c);
+        ts.forEach((t, ti) => {
+          const right = ti < ts.length - 1 ? (t.c + ts[ti + 1].c) / 2 : hi2;
+          let last = ci; for (let q = ci; q <= cj; q++) if (cols[q].c <= right) last = q;
+          const w = cols[last]; const { m, y } = gm[w.gi];
+          ms.push({ name: t.name, date: weekEnd(m, y, w.n) });
+        });
+        ci = cj + 1;
+      }
+      const maxMs = ms.reduce((a, m) => m.date > a ? m.date : a, '');
+      const grid = groups.map((g, gi) => `${gm[gi].m}월 ${g.map(w => (cols.find(x => x.gi === gi && x.n === w.n).f ? '■' : '□') + w.n).join(' ')}`);
+      drafts.push({ kind: 'project', name, company, scale: sc, status: '진행중', startDate: start || todayStr(), endDate: end && end > maxMs ? end : '', assignees: asg, milestones: ms, startGuessed: !start, note: `읽은 주 칸: ${grid.join(' / ')}${ms.length ? ' · 막대 안 글자 → 단계 날짜는 그 글자가 차지한 마지막 주 금요일로 넣었어요' : ''}${guessedMonth ? ' (월을 못 찾아 이번 달로 가정했어요)' : ''}${start ? '' : ' — 색칠된 칸을 못 찾았어요'}` });
+    });
     return { drafts, groups: groups.length };
   }
   window.__botWeekly = weeklyParse; window.__botTable = ocrBuildTable;
@@ -4934,7 +4955,7 @@ function setupPresence(db, F, win) {
     return new Promise((res, rej) => { const url = URL.createObjectURL(file); const img = new Image(); img.onload = () => res({ img, url }); img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); }; img.src = url; });
   }
   function colorCanvas(img) { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0); return c; }
-  function binCanvas(img, width) {   // 확대 + 흑백 이진화 (빨간 글자도 검게: 밝기 평균 대신 가장 어두운 색 채널). 이미지는 저장하지 않아요.
+  function binCanvas(img, width, bin) {   // 확대 + 흑백 이진화 (빨간 글자도 검게: 밝기 평균 대신 가장 어두운 색 채널). 이미지는 저장하지 않아요.
     const sc = Math.max(0.6, Math.min(4, width / img.width));
     const PAD = 48;   // 글자가 이미지 가장자리에 붙어 있으면 잘 안 읽혀서 흰 여백을 둘러준다
     const iw = Math.round(img.width * sc), ih = Math.round(img.height * sc);
@@ -4944,8 +4965,10 @@ function setupPresence(db, F, win) {
     let sum = 0, n = 0; for (let i = 0; i < a.length; i += 40) { sum += (a[i] + a[i + 1] + a[i + 2]) / 3; n++; }
     const dark = sum / n < 110;   // 어두운 배경(다크 캡처)이면 반전
     for (let i = 0; i < a.length; i += 4) {
-      let y = Math.min(a[i], a[i + 1], a[i + 2]); if (dark) y = 255 - Math.max(a[i], a[i + 1], a[i + 2]);
-      y = y < 150 ? 0 : 255; a[i] = a[i + 1] = a[i + 2] = y;
+      let y;
+      if (bin === false) { y = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) | 0; if (dark) y = 255 - y; }   // 색칠된 막대 속 글자용: 이진화 없이 밝기만
+      else { y = Math.min(a[i], a[i + 1], a[i + 2]); if (dark) y = 255 - Math.max(a[i], a[i + 1], a[i + 2]); y = y < 150 ? 0 : 255; }
+      a[i] = a[i + 1] = a[i + 2] = y;
     }
     g.putImageData(d, 0, 0);
     return { canvas: c, scale: sc, pad: PAD };
@@ -4953,7 +4976,7 @@ function setupPresence(db, F, win) {
   // 같은 이미지를 여러 배율로 읽고, 자리가 겹치는 결과 중 가장 믿을 만한 것만 남긴다 (배율마다 읽히는 글자가 달라서)
   function ocrVocab() {
     const set = new Set(); data.members.forEach(m => { set.add(baseName(m.name)); }); knownCompanies().forEach(c => set.add(c));
-    return (t) => { const x = t.replace(/\s/g, ''); return /^(현장명|프로젝트명?|CM|PM|참여자|진행현황|\d{1,2}월|[1-6]주)$/i.test(x) || [...set].some(v => v && x.includes(v)); };
+    return (t) => { const x = t.replace(/\s/g, ''); return /^(현장명|프로젝트명?|CM|PM|참여자|진행현황|\d{1,2}월|[1-6]주|\d차(송부)?|납품|리비전|현장지원|송부|\d+개동|\d+단지|[\d,]+세대)$/i.test(x) || [...set].some(v => v && x.includes(v)); };
   }
   function mergeOcr(passes) {   // passes: [{scale, pad, lines}]
     const isV = ocrVocab(); const items = [];
@@ -4976,14 +4999,14 @@ function setupPresence(db, F, win) {
       const { img, url: thumb } = await loadImg(file); const color = colorCanvas(img);
       setProg('글자 인식 기능을 준비하는 중… (처음 한 번은 한글 데이터를 받느라 조금 걸려요)');
       const w = await getWorker();
-      const widths = [1800, 2100, 2400, 2700]; const passes = []; const r = { data: { text: '' } };
-      for (let i = 0; i < widths.length; i++) {
-        setProg(`글자 읽는 중… (${i + 1}/${widths.length})`);
-        const { canvas, scale, pad } = binCanvas(img, widths[i]);
-        if (passes.some(p => Math.abs(p.scale - scale) < 0.02)) continue;
+      const plan = [[1800, true], [2100, true], [2400, true], [2700, true], [2100, false], [2400, false]]; const passes = []; const r = { data: { text: '' } };
+      for (let i = 0; i < plan.length; i++) {
+        setProg(`글자 읽는 중… (${i + 1}/${plan.length})`);
+        const { canvas, scale, pad } = binCanvas(img, plan[i][0], plan[i][1]);
+        if (plan[i][1] && passes.some(p => p.bin && Math.abs(p.scale - scale) < 0.02)) continue;
         const rr = await w.recognize(canvas, {}, { blocks: true, text: true });
         const ls = []; for (const b of rr.data.blocks || []) for (const p of b.paragraphs || []) for (const l of p.lines || []) ls.push({ text: l.text.trim(), confidence: l.confidence, bbox: l.bbox });
-        passes.push({ scale, pad, lines: ls }); if (i === 1) r.data.text = rr.data.text;
+        passes.push({ scale, pad, bin: plan[i][1], lines: ls }); if (i === 1) r.data.text = rr.data.text;
       }
       const lines = mergeOcr(passes);
       window.__lastOcr = { lines, color };
