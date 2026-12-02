@@ -1483,7 +1483,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.0.1';
+const APP_VERSION = '2.0.2';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1636,6 +1636,7 @@ async function onCloudData(remote) {
     cloudReady = true;
   }
   const res = adoptRemote(arrs, idx);
+  if (seedOrgMembers()) { res.changed = true; persist(); } // 서버 데이터를 받으면 서버에 없던 로컬 이름이 사라지므로 다시 채우고 서버에도 올림
   if (res.changed) {
     window.api.save(data);
     deferWhileEditing(() => render());
@@ -1899,6 +1900,13 @@ function orgTreeClick(e, openSet, redraw, onPick) {
   else if (it) onPick(it.dataset.v);
 }
 const orgOpenTeams = new Set();
+function seedOrgMembers() {   // 조직도 이름 중 이름목록에 없는 사람을 채움 (id 고정). 새로 채웠으면 true
+  let added = false;
+  for (const o of ORG_MAP) {
+    if (!data.members.some(m => m.name.startsWith(o.name))) { data.members.push({ id: 'org_' + o.name, name: o.name, loginable: false }); added = true; }
+  }
+  return added;
+}
 function renderFilterSelect() {
   const el = $('#proj-filter');
   const openCnt = {}; for (const p of data.projects) if (p.status === '진행중') for (const a of (p.assignees || [])) openCnt[a.name] = (openCnt[a.name] || 0) + 1;
@@ -4163,9 +4171,7 @@ $('#btn-worklog').onclick = () => { view = 'worklog'; render(); };
     for (const m of data.memos) { if (!m.author) { m.author = fallbackAuthor; migrated = true; } }
   }
   /* 조직도(ORG) 이름을 이름목록에 채움 — 담당자 전용(loginable:false), id 고정이라 여러 PC에서 해도 중복 안 생김 */
-  for (const o of ORG_MAP) {
-    if (!data.members.some(m => m.name.startsWith(o.name))) { data.members.push({ id: 'org_' + o.name, name: o.name, loginable: false }); migrated = true; }
-  }
+  if (seedOrgMembers()) migrated = true;
   if (migrated) persist();
   // 마지막으로 열어봤던 프로젝트가 아직 있으면 그걸 먼저, 없으면 기존 방식(진행중 → 첫 항목)
   if (data.lastProjectId && data.projects.some(p => p.id === data.lastProjectId)) {
