@@ -213,6 +213,16 @@
   .orgpick { position: relative; display: inline-block; }
   .orgpick-btn { min-width: 150px; text-align: left; font-size: 12px; padding: 5px 8px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--ink); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
   .orgpick-panel { position: absolute; top: 100%; left: 0; z-index: 50; width: 250px; max-height: 340px; box-shadow: var(--shadow); margin-top: 2px; }
+  #rost-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 300; }
+  #rost-bg.show { display: flex; }
+  .rost-box { background: var(--bg); color: var(--ink); width: min(760px, 94vw); max-height: 88vh; display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 16px; gap: 8px; }
+  .rost-head { display: flex; justify-content: space-between; font-size: 15px; } .rost-x { cursor: pointer; font-size: 20px; line-height: 1; }
+  .rost-hint { font-size: 12px; color: var(--ink-soft); line-height: 1.5; }
+  .rost-tools, .rost-add { display: flex; gap: 6px; align-items: center; } .rost-tools input, .rost-add input { flex: 1; } .rost-count { font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+  #rost-body { overflow-y: auto; border-top: 1px solid var(--line); flex: 1; min-height: 120px; }
+  .rost-team { margin-top: 10px; font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+  .rost-row { display: flex; gap: 6px; align-items: center; padding: 3px 0; } .rost-row .r-name { flex: 1.2; min-width: 0; } .rost-row .r-team { flex: 1; min-width: 0; }
+  .r-chk { font-size: 11px; white-space: nowrap; display: flex; gap: 2px; align-items: center; } .r-del { font-size: 11px; color: var(--red); cursor: pointer; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
   .og-add { color: var(--blue); border-top: 1px solid var(--line); }
   #proj-filter { width: 100%; font-size: 12px; padding: 6px 8px; background: var(--bg-side); }
   #proj-list { flex: 1; overflow-y: auto; padding: 4px 0 20px; }
@@ -1306,8 +1316,7 @@ function memberOptionsHTML(selectedName) {
   let h = '';
   if (me && data.members.some(m => m.name === me)) h += `<optgroup label="나">${opt(me)}</optgroup>`;
   [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
-    const g = groups.get(ti).sort((a, b) => (b.o.lead - a.o.lead) || (a.o.pi - b.o.pi));
-    h += `<optgroup label="${esc(ORG[ti][0])}">${g.map(x => opt(x.m.name)).join('')}</optgroup>`;
+    h += `<optgroup label="${esc(ORG[ti][0])}">${groups.get(ti).map(x => opt(x.m.name)).join('')}</optgroup>`;
   });
   const rest = etc.map(m => m.name).sort((a, b) => a.localeCompare(b, 'ko'));
   if (selectedName && !data.members.some(m => m.name === selectedName)) rest.unshift(selectedName); // 삭제된 사람 등 기존 값 보존
@@ -1364,7 +1373,7 @@ function bindMemberSelect(selectEl) {
     if (name) {
       if (!data.members.some(m => m.name === name)) {
         // 프로젝트 담당자로만 쓸 이름 — 홈 화면 로그인 목록에는 안 뜨게 함(loginable:false)
-        data.members.push({ id: uid(), name, loginable: false });
+        data.members.push({ id: uid(), name, loginable: false, team: '', lead: false, leave: false });
         persist();
       }
       selectEl.innerHTML = memberOptionsHTML(name);
@@ -1382,7 +1391,9 @@ function renameMember(oldName, newName) {
   }
   for (const s of data.schedules) {
     if (s.author === oldName) s.author = newName;
+    if (Array.isArray(s.assignees) && s.assignees.includes(oldName)) s.assignees = s.assignees.map(n => n === oldName ? newName : n);
   }
+  for (const w of (data.worklogs || [])) { if (w.author === oldName) w.author = newName; }
   for (const m of data.memos) {
     if (m.author === oldName) m.author = newName;
   }
@@ -1483,7 +1494,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.0.2';
+const APP_VERSION = '2.1.0';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1636,7 +1647,7 @@ async function onCloudData(remote) {
     cloudReady = true;
   }
   const res = adoptRemote(arrs, idx);
-  if (seedOrgMembers()) { res.changed = true; persist(); } // 서버 데이터를 받으면 서버에 없던 로컬 이름이 사라지므로 다시 채우고 서버에도 올림
+  if (orgRoster(!data.members.some(m => String(m.id).startsWith('org_')))) { res.changed = true; persist(); } // 서버 데이터를 받으면 서버에 없던 로컬 이름이 사라지므로 다시 채우고 서버에도 올림
   if (res.changed) {
     window.api.save(data);
     deferWhileEditing(() => render());
@@ -1657,6 +1668,8 @@ async function onLocalFileChanged() {
 /* ---------------- 접속 상태 (누가 지금 접속 중인지) ---------------- */
 let presOnline = new Set();   // 접속 중인 멤버 id
 let presLast = {};            // 멤버 id → 마지막 접속 시각(ms)
+// 직위 없는 이름("이시연")을 이름목록의 "이시연 선임"으로 맞춤
+const resolveMemberName = (n) => { if (!n) return n; if (data.members.some(m => m.name === n)) return n; const hit = data.members.filter(m => m.name.split(/\s+/)[0] === n); return hit.length === 1 ? hit[0].name : n; };
 const memberByName = (name) => data.members.find(m => m.name === name);
 const isOnlineName = (name) => { const m = memberByName(name); return !!m && presOnline.has(m.id); };
 function lastSeenText(ts) {
@@ -1838,74 +1851,165 @@ function calEvHTML(s, projMap, today) {
     <span class="ev-label">${esc(s.title)}</span>${asgOf(s).length ? `<span class="ev-av">${esc(initials(asgOf(s)[0]))}${asgOf(s).length > 1 ? '+' + (asgOf(s).length - 1) : ''}</span>` : ''}</div>`;
 }
 
-/* ---------------- 조직도 (내선번호 안내 2026.11 기준: 이름·팀·직책만 사용) ---------------- */
-// 팀 이름 | 소속(본부) | 사람들 "이름" 또는 "이름*"(파트장) 또는 "이름~"(휴직)
+/* ---------------- 조직도 (내선번호 안내 2026.11 기준: 이름·팀·직책·직위만 사용) ---------------- */
+// 팀 | 소속(본부) | 사람들: "이름:직위" 뒤에 * = 파트장, ~ = 휴직 (처음 한 번 이름목록에 채워 넣는 기본값. 이후 수정/삭제는 '명단 관리'에서)
 const ORG = [
-  ['임원진', '', '최갑선 김주영 송세린 전미란 김관수 박소연 성은화 원규하 오현서~'],
-  ['DS.P 777', '1본부 익스테리어', '김다혜* 백인우 이유현 강유나 김우경 강주연 정예솜~'],
-  ['DS.P 950', '1본부 익스테리어', '최성훈* 이진규 김보민 권효림 박가은 최보윤'],
-  ['DS.P 888', '2본부 익스테리어', '노호율* 권수환 이찬미 감유정 양도담 이호현 백성찬 양근우 정혜윤 최승은~'],
-  ['DS.P 202', '2본부 익스테리어', '장석규* 강준희 권기량 김현정 문소연 양정은 정주혜 김솔아'],
-  ['DS.P 222', '3본부 익스테리어', '이희성* 김다영 박혜인 김성찬'],
-  ['DS.P 999', '3본부 익스테리어', '조민영* 이채원 이현영 최상현 최호정'],
-  ['DS.P 007', '4본부 인테리어', '하민경* 김도형 김성민 김슬기 김유환 차가영 한새연 구가현 김난영 박예린'],
-  ['N-Studio', '지원본부', '이승선* 김미화 함승호 김봉관 김현진'],
-  ['A-Studio', '지원본부', '윤서아* 김혜빈 김희선 방준수 이시연 이홍규 심지은~'],
-  ['경영지원파트', '사업지원부', '김은주* 장은정 임하영'],
+  ['임원진', '', '최갑선:의장 김주영:대표 송세린:부대표 전미란:부대표 김관수:이사 박소연:이사 성은화:이사 원규하:이사 오현서~:이사'],
+  ['DS.P 777', '1본부 익스테리어', '김다혜*:마스터 백인우:마스터 이유현:마스터 강유나:선임 김우경:선임 강주연:매니저 정예솜~:마스터'],
+  ['DS.P 950', '1본부 익스테리어', '최성훈*:마스터 이진규:마스터 김보민:선임 권효림:매니저 박가은:매니저 최보윤:매니저'],
+  ['DS.P 888', '2본부 익스테리어', '노호율*:마스터 권수환:마스터 이찬미:마스터 감유정:선임 양도담:선임 이호현:선임 백성찬:매니저 양근우:매니저 정혜윤:매니저 최승은~'],
+  ['DS.P 202', '2본부 익스테리어', '장석규*:마스터 강준희:마스터 권기량:마스터 김현정:선임 문소연:선임 양정은:선임 정주혜:선임 김솔아:매니저'],
+  ['DS.P 222', '3본부 익스테리어', '이희성*:마스터 김다영:선임 박혜인:선임 김성찬:매니저'],
+  ['DS.P 999', '3본부 익스테리어', '조민영*:마스터 이채원:선임 이현영:선임 최상현:선임 최호정:매니저'],
+  ['DS.P 007', '4본부 인테리어', '하민경*:이사 김도형:마스터 김성민:마스터 김슬기:마스터 김유환:마스터 차가영:마스터 한새연:선임 구가현:매니저 김난영:매니저 박예린:매니저'],
+  ['N-Studio', '지원본부', '이승선*:마스터 김미화:마스터 함승호:마스터 김봉관:선임 김현진:매니저'],
+  ['A-Studio', '지원본부', '윤서아*:마스터 김혜빈:선임 김희선:선임 방준수:선임 이시연:선임 이홍규:매니저 심지은~'],
+  ['경영지원파트', '사업지원부', '김은주*:마스터 장은정:마스터 임하영:매니저'],
 ];
-const ORG_MAP = (() => { const m = []; ORG.forEach(([team, dept, ppl], ti) => ppl.split(/\s+/).forEach((tok, pi) => { const lead = tok.endsWith('*'), leave = tok.endsWith('~'); m.push({ name: tok.replace(/[*~]/g, ''), team, dept, ti, pi, lead, leave }); })); return m; })();
+const ORG_MAP = (() => { const m = []; ORG.forEach(([team, dept, ppl], ti) => ppl.split(/\s+/).forEach((tok, pi) => { const [nm, rank] = tok.split(':'); const lead = /\*$/.test(nm), leave = /~$/.test(nm); const name = nm.replace(/[*~]/g, ''); m.push({ name, rank: rank || '', full: rank ? name + ' ' + rank : name, team, dept, ti, pi, lead, leave }); })); return m; })();
+const RANKW = { '의장': 0, '대표': 1, '부대표': 2, '이사': 3, '마스터': 4, '선임': 5, '매니저': 6 };
+const rankW = (n) => { const t = String(n || '').trim().split(/\s+/)[1]; return t in RANKW ? RANKW[t] : 9; };
 function orgOf(memberName) {   // "박소연이사님", "조민영 마스터(999 파트장)" 처럼 이름 뒤에 직급이 붙어 있어도 맨 앞 이름으로 찾는다
   const n = String(memberName || '').trim(); if (!n) return null;
   const hit = ORG_MAP.filter(o => n.startsWith(o.name));
   return hit.length === 1 ? hit[0] : null;
 }
-function orgSplit() {
-  const groups = new Map(), etc = [], leave = [];
-  for (const m of data.members) {
-    const o = orgOf(m.name);
-    if (!o) { etc.push(m); continue; }
-    if (o.leave) { leave.push(m); continue; }
-    if (!groups.has(o.ti)) groups.set(o.ti, []);
-    groups.get(o.ti).push({ m, o });
+// 이름목록 정리/채움. 바뀐 게 있으면 true
+//  1) 직위 없이 등록돼 있던 이름("방준수") → "방준수 선임" (기존 담당자/일정/작성자 기록도 같이 바꿈)
+//  2) 팀 정보가 없는 사람에게 조직도 기준으로 팀/파트장/휴직 채움
+//  3) seed=true 이면 조직도에 있는데 이름목록에 없는 사람 추가 (id 고정이라 여러 PC에서 해도 중복 안 생김)
+function orgRoster(seed) {
+  let ch = false;
+  for (const o of ORG_MAP) {
+    if (!o.rank) continue;
+    const m = data.members.find(x => x.name === o.name);
+    if (m && !data.members.some(x => x.name === o.full)) { renameMember(o.name, o.full); m.name = o.full; ch = true; }
   }
-  return { groups, etc, leave };
+  for (const m of data.members) {
+    if (m.team === undefined) { const o = orgOf(m.name); m.team = o ? o.team : ''; m.lead = o ? o.lead : false; m.leave = o ? o.leave : false; ch = true; }
+  }
+  if (seed) for (const o of ORG_MAP) {
+    if (!data.members.some(m => m.name.startsWith(o.name))) { data.members.push({ id: 'org_' + o.name, name: o.full, loginable: false, team: o.team, lead: o.lead, leave: o.leave }); ch = true; }
+  }
+  return ch;
 }
-// 조직도 트리 (사이드바 필터, 프로젝트 담당자 선택이 같이 씀). opt: {counts, showAll, showMe, showAdd, extra}
+function orgSplit() {
+  const groups = new Map(), etc = [], leave = [], tiOf = new Map();
+  data.members.forEach((m, ix) => {
+    let team = m.team, lead = m.lead, lv = m.leave;
+    if (team === undefined) { const o = orgOf(m.name); team = o ? o.team : ''; lead = o ? o.lead : false; lv = o ? o.leave : false; }
+    if (lv) { leave.push(m); return; }
+    const ti = ORG.findIndex(t => t[0] === team);
+    if (ti < 0) { etc.push(m); return; }
+    if (!groups.has(ti)) groups.set(ti, []);
+    groups.get(ti).push({ m, lead: !!lead, ix }); tiOf.set(m.name, ti);
+  });
+  for (const g of groups.values()) g.sort((a, b) => (b.lead - a.lead) || (rankW(a.m.name) - rankW(b.m.name)) || (a.ix - b.ix));
+  return { groups, etc, leave, tiOf };
+}
+// 조직도 트리 (사이드바 필터, 프로젝트 담당자 선택이 같이 씀). opt: {counts, showAll, showAdd, extra}
 function orgTreeHTML(cur, openSet, opt) {
   opt = opt || {}; const open = opt.counts || {}; const me = currentUserName();
-  const { groups, etc, leave } = orgSplit();
-  const curOrg = cur ? orgOf(cur) : null;
+  const { groups, etc, leave, tiOf } = orgSplit();
+  const curTi = cur ? tiOf.get(cur) : undefined;
   const item = (v, text, cls, n) => `<div class="og-item ${cls || ''} ${v === cur ? 'sel' : ''}" data-v="${esc(v)}"><span>${text}</span>${n ? `<span class="og-n">${n}</span>` : ''}</div>`;
   let ph = '';
   if (opt.showAll) ph += item('__ALL__', '전체');
   if (me && data.members.some(m => m.name === me)) ph += item(me, '내 이름 · ' + esc(me));
   let lastDept = null;
   [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
-    const g = groups.get(ti).sort((a, b) => (b.o.lead - a.o.lead) || (a.o.pi - b.o.pi));
+    const g = groups.get(ti);
     if (ORG[ti][1] !== lastDept) { lastDept = ORG[ti][1]; if (lastDept) ph += `<div class="og-dept">${esc(lastDept)}</div>`; }
     const cnt = g.reduce((n, x) => n + (open[x.m.name] || 0), 0);
-    const isOpen = openSet.has(ti) || (curOrg && curOrg.ti === ti && !curOrg.leave);
+    const isOpen = openSet.has(ti) || curTi === ti;
     ph += `<div class="og-team" data-ti="${ti}"><span>${isOpen ? '▾' : '▸'} ${esc(ORG[ti][0])}</span><span class="og-n">${g.length}명${cnt ? ' · 진행 ' + cnt : ''}</span></div>`;
-    if (isOpen) ph += g.map(x => item(x.m.name, esc(x.m.name) + (x.o.lead ? ' ★' : ''), 'og-mem', open[x.m.name] || '')).join('');
+    if (isOpen) ph += g.map(x => item(x.m.name, esc(x.m.name) + (x.lead ? ' ★' : ''), 'og-mem', open[x.m.name] || '')).join('');
   });
-  const extra = (opt.extra && !data.members.some(m => m.name === opt.extra)) ? [{ name: opt.extra }] : [];
+  const extra = (opt.extra && opt.extra !== '__ADD_NEW__' && !data.members.some(m => m.name === opt.extra)) ? [{ name: opt.extra }] : [];
   const fold = (key, title, arr) => { if (!arr.length) return ''; const isOpen = openSet.has(key) || arr.some(m => m.name === cur); return `<div class="og-team" data-ti="${key}"><span>${isOpen ? '▾' : '▸'} ${title}</span><span class="og-n">${arr.length}명</span></div>` + (isOpen ? arr.map(m => item(m.name, esc(m.name), 'og-mem', open[m.name] || '')).join('') : ''); };
   ph += fold('etc', '기타 (팀 미지정)', etc.concat(extra)) + fold('leave', '휴직', leave);
   if (opt.showAdd) ph += `<div class="og-item og-add" data-v="__ADD_NEW__"><span>+ 새 이름 추가...</span></div>`;
+  ph += `<div class="og-item og-add" data-v="__ROSTER__"><span>⚙ 명단 관리 (직급·팀 수정 / 삭제)</span></div>`;
   return ph;
 }
 function orgTreeClick(e, openSet, redraw, onPick) {
   const t = e.target.closest('.og-team'), it = e.target.closest('.og-item');
   if (t) { const k = isNaN(t.dataset.ti) ? t.dataset.ti : +t.dataset.ti; openSet.has(k) ? openSet.delete(k) : openSet.add(k); redraw(); }
-  else if (it) onPick(it.dataset.v);
+  else if (it) { if (it.dataset.v === '__ROSTER__') openRoster(); else onPick(it.dataset.v); }
 }
 const orgOpenTeams = new Set();
-function seedOrgMembers() {   // 조직도 이름 중 이름목록에 없는 사람을 채움 (id 고정). 새로 채웠으면 true
-  let added = false;
-  for (const o of ORG_MAP) {
-    if (!data.members.some(m => m.name.startsWith(o.name))) { data.members.push({ id: 'org_' + o.name, name: o.name, loginable: false }); added = true; }
+
+/* ---------------- 명단 관리 (이름·직급·팀 수정, 파트장/휴직 표시, 삭제) ---------------- */
+let rostQ = '';
+function openRoster() {
+  let bg = document.getElementById('rost-bg');
+  if (!bg) {
+    bg = document.createElement('div'); bg.id = 'rost-bg';
+    bg.innerHTML = '<div class="rost-box"><div class="rost-head"><b>명단 관리</b><span class="rost-x" id="rost-x">×</span></div><div class="rost-hint">직급은 이름 뒤에 붙여 쓰세요 (예: <b>방준수 선임</b>). 진급하면 이름을 고치면 되고, 기존 담당자·일정 기록도 같이 바뀌어요. 퇴사하면 삭제하세요 (이미 배정된 기록은 그대로 남아요).</div><div class="rost-tools"><input id="rost-q" placeholder="이름 검색"><span class="rost-count" id="rost-count"></span></div><div class="rost-add"><input id="rost-newname" placeholder="새 이름 (예: 홍길동 매니저)"><select id="rost-newteam"></select><button class="btn primary" id="rost-newbtn" type="button">추가</button></div><div id="rost-body"></div></div>';
+    document.body.appendChild(bg);
+    bg.onclick = (e) => { if (e.target === bg) closeRoster(); };
+    bg.querySelector('#rost-x').onclick = closeRoster;
+    bg.querySelector('#rost-q').oninput = (e) => { rostQ = e.target.value.trim(); drawRoster(); };
+    bg.querySelector('#rost-newbtn').onclick = rosterAdd;
+    bg.querySelector('#rost-newname').onkeydown = (e) => { if (e.key === 'Enter') rosterAdd(); };
+    const body = bg.querySelector('#rost-body');
+    body.onchange = rosterChange; body.onclick = rosterClick;
   }
-  return added;
+  bg.classList.add('show'); drawRoster();
+}
+function closeRoster() { const bg = document.getElementById('rost-bg'); if (bg) bg.classList.remove('show'); }
+function rosterTeamOpts(sel) { return `<option value="">(팀 없음)</option>` + ORG.map(t => `<option value="${esc(t[0])}" ${t[0] === sel ? 'selected' : ''}>${esc(t[0])}</option>`).join(''); }
+function drawRoster() {
+  const bg = document.getElementById('rost-bg'); if (!bg) return;
+  const body = bg.querySelector('#rost-body'), top = body.scrollTop;
+  bg.querySelector('#rost-newteam').innerHTML = rosterTeamOpts('');
+  const q = rostQ.toLowerCase();
+  const order = [];
+  data.members.forEach((m, ix) => order.push({ m, ix, ti: ORG.findIndex(t => t[0] === m.team) }));
+  order.sort((a, b) => ((a.ti < 0 ? 99 : a.ti) - (b.ti < 0 ? 99 : b.ti)) || ((b.m.lead ? 1 : 0) - (a.m.lead ? 1 : 0)) || (rankW(a.m.name) - rankW(b.m.name)) || (a.ix - b.ix));
+  let h = '', last = null, shown = 0;
+  for (const x of order) {
+    if (q && !x.m.name.toLowerCase().includes(q)) continue;
+    shown++;
+    const label = x.ti < 0 ? '기타 (팀 없음)' : ORG[x.ti][0];
+    if (label !== last) { last = label; h += `<div class="rost-team">${esc(label)}</div>`; }
+    h += `<div class="rost-row" data-id="${esc(x.m.id)}"><input class="r-name" value="${esc(x.m.name)}"><select class="r-team">${rosterTeamOpts(x.m.team)}</select><label class="r-chk"><input type="checkbox" class="r-lead" ${x.m.lead ? 'checked' : ''}>파트장</label><label class="r-chk"><input type="checkbox" class="r-leave" ${x.m.leave ? 'checked' : ''}>휴직</label><span class="r-del" title="삭제">삭제</span></div>`;
+  }
+  body.innerHTML = h || '<div class="rost-hint">검색 결과가 없어요.</div>';
+  bg.querySelector('#rost-count').textContent = shown + ' / ' + data.members.length + '명';
+  body.scrollTop = top;
+}
+function rosterRefresh() { persist(); drawRoster(); renderFilterSelect(); render(); }
+async function rosterChange(e) {
+  const row = e.target.closest('.rost-row'); if (!row) return;
+  const m = data.members.find(x => x.id === row.dataset.id); if (!m) return;
+  if (e.target.classList.contains('r-name')) {
+    const nn = e.target.value.trim(), old = m.name;
+    if (!nn || nn === old) { e.target.value = old; return; }
+    if (data.members.some(x => x !== m && x.name === nn)) { await showAlert('이미 같은 이름이 있어요: ' + nn); e.target.value = old; return; }
+    renameMember(old, nn); m.name = nn; if (projFilter === old) projFilter = nn;
+    rosterRefresh();
+  } else if (e.target.classList.contains('r-team')) { m.team = e.target.value; rosterRefresh(); }
+  else if (e.target.classList.contains('r-lead')) { m.lead = e.target.checked; rosterRefresh(); }
+  else if (e.target.classList.contains('r-leave')) { m.leave = e.target.checked; rosterRefresh(); }
+}
+async function rosterClick(e) {
+  if (!e.target.classList.contains('r-del')) return;
+  const row = e.target.closest('.rost-row'); const m = data.members.find(x => x.id === row.dataset.id); if (!m) return;
+  if (m.id === data.currentUserId) { await showAlert('지금 로그인한 이름은 삭제할 수 없어요.'); return; }
+  if (!(await showConfirm(`"${m.name}" 을(를) 명단에서 삭제할까요?\n이미 담당자로 배정된 기록은 그대로 남아있어요.`))) return;
+  data.members = data.members.filter(x => x.id !== m.id);
+  if (projFilter === m.name) projFilter = null;
+  rosterRefresh();
+}
+async function rosterAdd() {
+  const bg = document.getElementById('rost-bg');
+  const nm = bg.querySelector('#rost-newname').value.trim(), team = bg.querySelector('#rost-newteam').value;
+  if (!nm) return;
+  if (data.members.some(x => x.name === nm)) { await showAlert('이미 같은 이름이 있어요: ' + nm); return; }
+  data.members.push({ id: uid(), name: nm, loginable: false, team, lead: false, leave: false });
+  bg.querySelector('#rost-newname').value = '';
+  rosterRefresh();
 }
 function renderFilterSelect() {
   const el = $('#proj-filter');
@@ -3812,7 +3916,7 @@ function impRender() {
   const nEx = plan.length - nNew;
   const nSch = plan.reduce((a, p) => a + p.schedules.length, 0);
   const people = new Set(); plan.forEach(p => p.assignees.forEach(a => people.add(a.name)));
-  const newPeople = [...people].filter(n => !data.members.some(m => m.name === n));
+  const newPeople = [...people].filter(n => resolveMemberName(n) === n && !data.members.some(m => m.name === n));
   $('#imp-file').textContent = s.file;
   $('#imp-summary').innerHTML = plan.length
     ? `프로젝트 <b>${plan.length}</b>개 (새로 ${nNew} · 이미 있음 ${nEx}) · 일정 <b>${nSch}</b>건 · 담당자 ${people.size}명${newPeople.length ? ` (새 이름 ${newPeople.length}명 자동 등록)` : ''}`
@@ -3831,8 +3935,8 @@ function impCommit() {
   const s = impState, me = currentUserName();
   let addedP = 0, addedS = 0, skipped = 0, addedM = 0;
   const ensureMember = (name) => {
-    if (!name || data.members.some(m => m.name === name)) return;
-    data.members.push({ id: uid(), name, loginable: false });
+    if (!name || resolveMemberName(name) !== name || data.members.some(m => m.name === name)) return;
+    data.members.push({ id: uid(), name, loginable: false, team: '', lead: false, leave: false });
     addedM++;
   };
   for (const p of s.plan) {
@@ -3853,8 +3957,8 @@ function impCommit() {
     }
     proj.assignees = proj.assignees || [];
     for (const a of p.assignees) {
-      ensureMember(a.name);
-      if (!proj.assignees.some(x => x.name === a.name)) proj.assignees.push({ role: a.role, name: a.name });
+      ensureMember(a.name); const an = resolveMemberName(a.name);
+      if (!proj.assignees.some(x => x.name === an)) proj.assignees.push({ role: a.role, name: an });
     }
     for (const sc of p.schedules) {
       const dup = data.schedules.some(x => x.projectId === proj.id && x.date === sc.date && x.title === sc.title);
@@ -4171,7 +4275,8 @@ $('#btn-worklog').onclick = () => { view = 'worklog'; render(); };
     for (const m of data.memos) { if (!m.author) { m.author = fallbackAuthor; migrated = true; } }
   }
   /* 조직도(ORG) 이름을 이름목록에 채움 — 담당자 전용(loginable:false), id 고정이라 여러 PC에서 해도 중복 안 생김 */
-  if (seedOrgMembers()) migrated = true;
+  if (orgRoster(!data.orgSeeded)) migrated = true;
+  if (!data.orgSeeded) { data.orgSeeded = true; migrated = true; }
   if (migrated) persist();
   // 마지막으로 열어봤던 프로젝트가 아직 있으면 그걸 먼저, 없으면 기존 방식(진행중 → 첫 항목)
   if (data.lastProjectId && data.projects.some(p => p.id === data.lastProjectId)) {
@@ -4808,7 +4913,7 @@ function setupPresence(db, F, win) {
       if (d.kind === 'project') {
         if (!d.name) { box.querySelector('.bf-name').focus(); return; }
         const p = { id: uid(), name: d.name, company: d.company, scale: d.scale, status: '진행중', startDate: d.startDate || todayStr(), endDate: d.endDate || '', mainFolder: '', workFolder: '', designFolder: '', color: pickColor() };
-        const asg = []; for (const a of d.assignees) if (a.name && !asg.some(x => x.name === a.name)) asg.push({ role: a.role, name: a.name });
+        const asg = []; for (const a of d.assignees) { const an = resolveMemberName(a.name); if (an && !asg.some(x => x.name === an)) asg.push({ role: a.role, name: an }); }
         if (asg.length) p.assignees = asg;
         const ms = d.milestones.filter(m => m.name && m.date).map(m => ({ id: uid(), name: m.name, date: m.date }));
         if (ms.length) p.milestones = ms;
@@ -4826,7 +4931,7 @@ function setupPresence(db, F, win) {
         if (!d.date) { await showAlert('날짜를 입력하세요.'); return; }
         let end = d.end; if (end && end < d.date) { await showAlert('종료일이 시작일보다 빠릅니다.'); return; } if (end === d.date) end = '';
         const s = { id: uid(), projectId: p.id, date: d.date, title: d.title, content: '', done: false, author: currentUserName(), isPersonal: !!d.personal };
-        const as = [...new Set((d.assignees || []).filter(Boolean))]; if (as.length) s.assignees = as; if (end) s.endDate = end;
+        const as = [...new Set((d.assignees || []).filter(Boolean).map(resolveMemberName))]; if (as.length) s.assignees = as; if (end) s.endDate = end;
         data.schedules.push(s); persist(); render();
         done(`✅ 일정을 추가했어요.<div class="bot-item" data-pid="${p.id}"><div class="bot-it-body"><div class="bot-it-t">${esc2(s.title)}</div><div class="bot-it-s">${esc2(p.name)} · ${fmtDate(s.date)}${end ? ' — ' + fmtDate(end) : ''}${as.length ? ' · ' + esc2(as.join(', ')) : ''}</div></div></div>`);
       }
