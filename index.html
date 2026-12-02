@@ -223,6 +223,7 @@
   .rost-team { margin-top: 10px; font-size: 11px; font-weight: 700; color: var(--ink-soft); }
   .rost-row { display: flex; gap: 6px; align-items: center; padding: 3px 0; } .rost-row .r-name { flex: 1.2; min-width: 0; } .rost-row .r-team { flex: 1; min-width: 0; }
   .r-chk { font-size: 11px; white-space: nowrap; display: flex; gap: 2px; align-items: center; } .r-del { font-size: 11px; color: var(--red); cursor: pointer; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
+  .og-q { position: sticky; top: 0; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); padding: 7px 10px; font-size: 12px; outline: none; z-index: 1; }
   .og-add { color: var(--blue); border-top: 1px solid var(--line); }
   #proj-filter { width: 100%; font-size: 12px; padding: 6px 8px; background: var(--bg-side); }
   #proj-list { flex: 1; overflow-y: auto; padding: 4px 0 20px; }
@@ -1335,11 +1336,13 @@ function bindOrgPicker(sel) {
   const draw = () => {
     const v = sel.value;
     btn.innerHTML = `<span>${esc(v && v !== '__ADD_NEW__' ? v : '이름 선택')}</span><span>${pnl.hidden ? '▾' : '▴'}</span>`;
-    if (!pnl.hidden) pnl.innerHTML = orgTreeHTML(v, openSet, { showAdd: true, extra: v });
+    if (!pnl.hidden) orgPanelDraw(pnl, v, openSet, { showAdd: true, extra: v });
   };
   new MutationObserver(draw).observe(sel, { childList: true });
   sel.addEventListener('orgsync', draw);
-  btn.onclick = () => { pnl.hidden = !pnl.hidden; draw(); };
+  btn.onclick = () => { pnl.hidden = !pnl.hidden; draw(); if (!pnl.hidden) { const q = pnl.querySelector('.og-q'); if (q) q.focus(); } };
+  const closeP = () => { if (!pnl.hidden) { pnl.hidden = true; draw(); } };
+  pnl._close = closeP; orgClosers.add({ el: wrap, close: closeP });
   pnl.onclick = (e) => orgTreeClick(e, openSet, draw, (v) => {
     pnl.hidden = true;
     if (v === '__ADD_NEW__') { sel.value = '__ADD_NEW__'; sel.dispatchEvent(new Event('change')); }
@@ -1494,7 +1497,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.1.1';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1912,6 +1915,16 @@ function orgTreeHTML(cur, openSet, opt) {
   opt = opt || {}; const open = opt.counts || {}; const me = currentUserName();
   const { groups, etc, leave, tiOf } = orgSplit();
   const curTi = cur ? tiOf.get(cur) : undefined;
+  if (opt.q) {   // 검색: 이름·팀·본부 어디에 걸려도 평평한 목록으로, 오른쪽에 소속 팀 표시
+    const q = opt.q.toLowerCase(), rows = [];
+    groups.forEach((g, ti) => g.forEach(x => rows.push({ m: x.m, label: ORG[ti][0], dept: ORG[ti][1], lead: x.lead })));
+    etc.forEach(m => rows.push({ m, label: '기타', dept: '' })); leave.forEach(m => rows.push({ m, label: '휴직', dept: '' }));
+    const hit = rows.filter(r => r.m.name.toLowerCase().includes(q) || r.label.toLowerCase().includes(q) || r.dept.toLowerCase().includes(q));
+    let h = hit.map(r => `<div class="og-item og-mem0 ${r.m.name === cur ? 'sel' : ''}" data-v="${esc(r.m.name)}"><span>${esc(r.m.name)}${r.lead ? ' ★' : ''}</span><span class="og-n">${esc(r.label)}</span></div>`).join('');
+    if (!hit.length) h = '<div class="og-dept">검색 결과가 없어요</div>';
+    if (opt.showAdd) h += `<div class="og-item og-add" data-v="__ADD_NEW__"><span>+ 새 이름 추가...</span></div>`;
+    return h + `<div class="og-item og-add" data-v="__ROSTER__"><span>⚙ 명단 관리 (직급·팀 수정 / 삭제)</span></div>`;
+  }
   const item = (v, text, cls, n) => `<div class="og-item ${cls || ''} ${v === cur ? 'sel' : ''}" data-v="${esc(v)}"><span>${text}</span>${n ? `<span class="og-n">${n}</span>` : ''}</div>`;
   let ph = '';
   if (opt.showAll) ph += item('__ALL__', '전체');
@@ -1932,6 +1945,26 @@ function orgTreeHTML(cur, openSet, opt) {
   ph += `<div class="og-item og-add" data-v="__ROSTER__"><span>⚙ 명단 관리 (직급·팀 수정 / 삭제)</span></div>`;
   return ph;
 }
+// 검색창 + 트리로 패널을 그림 (검색창은 다시 그려도 유지돼서 입력이 끊기지 않음)
+function orgPanelDraw(pnl, cur, openSet, opt) {
+  let inp = pnl.querySelector('.og-q'), tree = pnl.querySelector('.og-tree');
+  if (!inp) {
+    pnl.innerHTML = '<input class="og-q" placeholder="이름·팀 검색"><div class="og-tree"></div>';
+    inp = pnl.querySelector('.og-q'); tree = pnl.querySelector('.og-tree');
+    inp.oninput = () => pnl._redraw && pnl._redraw();
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); const f = tree.querySelector('.og-item[data-v]:not(.og-add)'); if (f) f.click(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); pnl._close && pnl._close(); }
+    };
+  }
+  pnl._redraw = () => orgPanelDraw(pnl, cur, openSet, opt);
+  tree.innerHTML = orgTreeHTML(cur, openSet, Object.assign({}, opt, { q: inp.value.trim() }));
+}
+// 목록 밖을 누르면 닫힘
+const orgClosers = new Set();
+document.addEventListener('mousedown', (e) => {
+  for (const c of [...orgClosers]) { if (!c.el.isConnected) { orgClosers.delete(c); continue; } if (!c.el.contains(e.target)) c.close(); }
+});
 function orgTreeClick(e, openSet, redraw, onPick) {
   const t = e.target.closest('.og-team'), it = e.target.closest('.og-item');
   if (t) { const k = isNaN(t.dataset.ti) ? t.dataset.ti : +t.dataset.ti; openSet.has(k) ? openSet.delete(k) : openSet.add(k); redraw(); }
@@ -2017,10 +2050,12 @@ function renderFilterSelect() {
   let html = `<option value="__ALL__">전체</option>` + data.members.map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
   el.innerHTML = html; el.value = projFilter || '__ALL__';
   const pnl = $('#org-panel');
-  pnl.innerHTML = orgTreeHTML(projFilter || '__ALL__', orgOpenTeams, { counts: openCnt, showAll: true });
+  if (!pnl.hidden) orgPanelDraw(pnl, projFilter || '__ALL__', orgOpenTeams, { counts: openCnt, showAll: true });
   $('#org-btn').innerHTML = `<span>${esc(projFilter ? projFilter : '전체')}</span><span>${pnl.hidden ? '▾' : '▴'}</span>`;
 }
-$('#org-btn').onclick = () => { const p = $('#org-panel'); p.hidden = !p.hidden; renderFilterSelect(); };
+$('#org-btn').onclick = () => { const p = $('#org-panel'); p.hidden = !p.hidden; renderFilterSelect(); if (!p.hidden) { const q = p.querySelector('.og-q'); if (q) q.focus(); } };
+{ const p = $('#org-panel'); const close = () => { if (!p.hidden) { p.hidden = true; renderFilterSelect(); } }; p._close = close;
+  orgClosers.add({ el: { isConnected: true, contains: (t) => p.contains(t) || $('#org-btn').contains(t) }, close }); }
 $('#org-panel').onclick = (e) => orgTreeClick(e, orgOpenTeams, renderFilterSelect, (v) => { projFilter = v === '__ALL__' ? null : v; $('#org-panel').hidden = true; render(); });
 function calFilterTabsHTML() {
   const loginMembers = data.members.filter(m => m.loginable !== false);
