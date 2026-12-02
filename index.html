@@ -222,6 +222,7 @@
   #rost-body { overflow-y: auto; border-top: 1px solid var(--line); flex: 1; min-height: 120px; }
   .rost-team { margin-top: 10px; font-size: 11px; font-weight: 700; color: var(--ink-soft); }
   .rost-row { display: flex; gap: 6px; align-items: center; padding: 3px 0; } .rost-row .r-name { flex: 1.2; min-width: 0; } .rost-row .r-team { flex: 1; min-width: 0; }
+  .r-grip { cursor: grab; color: var(--ink-soft); padding: 0 4px; user-select: none; font-size: 15px; } .rost-row.dragging { opacity: .4; } .rost-row.drop-before { box-shadow: 0 -2px 0 var(--blue); } .rost-row.drop-after { box-shadow: 0 2px 0 var(--blue); }
   .r-chk { font-size: 11px; white-space: nowrap; display: flex; gap: 2px; align-items: center; } .r-del { font-size: 11px; color: var(--red); cursor: pointer; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); }
   .og-q { position: sticky; top: 0; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); padding: 7px 10px; font-size: 12px; outline: none; z-index: 1; }
   .og-add { color: var(--blue); border-top: 1px solid var(--line); }
@@ -1404,7 +1405,7 @@ function renameMember(oldName, newName) {
 
 function renderHome() {
   const list = $('#home-name-list');
-  const loginMembers = data.members.filter(m => m.loginable !== false);
+  const loginMembers = orgSorted(data.members.filter(m => m.loginable !== false));
 
   list.innerHTML = loginMembers.map(m => `
     <div class="home-name-row" data-id="${m.id}">
@@ -1497,7 +1498,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.1.1';
+const APP_VERSION = '2.2.0';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1780,8 +1781,8 @@ const asgText = (s) => asgOf(s).join(', ');
 const isMineSchedule = (s, me) => !!me && (s.author === me || asgOf(s).includes(me));
 function asgPickerHTML(cls, selected) {
   const me = currentUserName();
-  const names = data.members.filter(m => m.loginable !== false).map(m => m.name);
-  const ordered = [...(me && names.includes(me) ? [me] : []), ...names.filter(n => n !== me).sort((a, b) => a.localeCompare(b, 'ko'))];
+  const names = orgSorted(data.members.filter(m => m.loginable !== false)).map(m => m.name);
+  const ordered = [...(me && names.includes(me) ? [me] : []), ...names.filter(n => n !== me)];
   for (const n of (selected || [])) if (!ordered.includes(n)) ordered.push(n); // 삭제된 이름이 이미 지정돼 있으면 보존
   if (!ordered.length) return '';
   return `<div class="asg-pick ${cls}"><span class="asg-label">담당자</span>${ordered.map(n =>
@@ -1871,7 +1872,7 @@ const ORG = [
 ];
 const ORG_MAP = (() => { const m = []; ORG.forEach(([team, dept, ppl], ti) => ppl.split(/\s+/).forEach((tok, pi) => { const [nm, rank] = tok.split(':'); const lead = /\*$/.test(nm), leave = /~$/.test(nm); const name = nm.replace(/[*~]/g, ''); m.push({ name, rank: rank || '', full: rank ? name + ' ' + rank : name, team, dept, ti, pi, lead, leave }); })); return m; })();
 const RANKW = { '의장': 0, '대표': 1, '부대표': 2, '이사': 3, '마스터': 4, '선임': 5, '매니저': 6 };
-const rankW = (n) => { const t = String(n || '').trim().split(/\s+/)[1]; return t in RANKW ? RANKW[t] : 9; };
+const rankW = (n) => { const t = String(n || '').trim().split(/\s+/).slice(1).join(' '); const k = Object.keys(RANKW).sort((a, b) => b.length - a.length).find(k => t.includes(k)); return k ? RANKW[k] : 9; };
 function orgOf(memberName) {   // "박소연이사님", "조민영 마스터(999 파트장)" 처럼 이름 뒤에 직급이 붙어 있어도 맨 앞 이름으로 찾는다
   const n = String(memberName || '').trim(); if (!n) return null;
   const hit = ORG_MAP.filter(o => n.startsWith(o.name));
@@ -1896,6 +1897,14 @@ function orgRoster(seed) {
   }
   return ch;
 }
+// 명단 순서: 팀 순서 → (직접 옮겨 둔 순서 ord가 있으면 그 순서) → 파트장 → 직위 → 목록 순서. 모든 목록이 같은 순서를 씀
+function memKey(m, ix, lead) { return [m.ord === undefined ? 1 : 0, m.ord === undefined ? 0 : m.ord, lead ? 0 : 1, rankW(m.name), ix]; }
+function cmpKey(a, b) { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; }
+function orgSorted(list) {
+  const ixOf = new Map(data.members.map((m, i) => [m, i]));
+  const key = (m) => { let team = m.team, lead = m.lead; if (team === undefined) { const o = orgOf(m.name); team = o ? o.team : ''; lead = o ? o.lead : false; } const ti = ORG.findIndex(t => t[0] === team); return [ti < 0 ? 99 : ti].concat(memKey(m, ixOf.get(m) ?? 999, lead)); };
+  return list.map(m => ({ m, k: key(m) })).sort((a, b) => cmpKey(a.k, b.k)).map(x => x.m);
+}
 function orgSplit() {
   const groups = new Map(), etc = [], leave = [], tiOf = new Map();
   data.members.forEach((m, ix) => {
@@ -1907,7 +1916,7 @@ function orgSplit() {
     if (!groups.has(ti)) groups.set(ti, []);
     groups.get(ti).push({ m, lead: !!lead, ix }); tiOf.set(m.name, ti);
   });
-  for (const g of groups.values()) g.sort((a, b) => (b.lead - a.lead) || (rankW(a.m.name) - rankW(b.m.name)) || (a.ix - b.ix));
+  for (const g of groups.values()) g.sort((a, b) => cmpKey(memKey(a.m, a.ix, a.lead), memKey(b.m, b.ix, b.lead)));
   return { groups, etc, leave, tiOf };
 }
 // 조직도 트리 (사이드바 필터, 프로젝트 담당자 선택이 같이 씀). opt: {counts, showAll, showAdd, extra}
@@ -1978,7 +1987,7 @@ function openRoster() {
   let bg = document.getElementById('rost-bg');
   if (!bg) {
     bg = document.createElement('div'); bg.id = 'rost-bg';
-    bg.innerHTML = '<div class="rost-box"><div class="rost-head"><b>명단 관리</b><span class="rost-x" id="rost-x">×</span></div><div class="rost-hint">직급은 이름 뒤에 붙여 쓰세요 (예: <b>방준수 선임</b>). 진급하면 이름을 고치면 되고, 기존 담당자·일정 기록도 같이 바뀌어요. 퇴사하면 삭제하세요 (이미 배정된 기록은 그대로 남아요).</div><div class="rost-tools"><input id="rost-q" placeholder="이름 검색"><span class="rost-count" id="rost-count"></span></div><div class="rost-add"><input id="rost-newname" placeholder="새 이름 (예: 홍길동 매니저)"><select id="rost-newteam"></select><button class="btn primary" id="rost-newbtn" type="button">추가</button></div><div id="rost-body"></div></div>';
+    bg.innerHTML = '<div class="rost-box"><div class="rost-head"><b>명단 관리</b><span class="rost-x" id="rost-x">×</span></div><div class="rost-hint">직급은 이름 뒤에 붙여 쓰세요 (예: <b>방준수 선임</b>). <b>⠿</b>를 끌어서 순서를 바꿀 수 있고(같은 팀 안), 진급하면 이름을 고치면 되고, 기존 담당자·일정 기록도 같이 바뀌어요. 퇴사하면 삭제하세요 (이미 배정된 기록은 그대로 남아요).</div><div class="rost-tools"><input id="rost-q" placeholder="이름 검색"><span class="rost-count" id="rost-count"></span></div><div class="rost-add"><input id="rost-newname" placeholder="새 이름 (예: 홍길동 매니저)"><select id="rost-newteam"></select><button class="btn primary" id="rost-newbtn" type="button">추가</button></div><div id="rost-body"></div></div>';
     document.body.appendChild(bg);
     bg.onclick = (e) => { if (e.target === bg) closeRoster(); };
     bg.querySelector('#rost-x').onclick = closeRoster;
@@ -1987,6 +1996,7 @@ function openRoster() {
     bg.querySelector('#rost-newname').onkeydown = (e) => { if (e.key === 'Enter') rosterAdd(); };
     const body = bg.querySelector('#rost-body');
     body.onchange = rosterChange; body.onclick = rosterClick;
+    rosterDrag(body);
   }
   bg.classList.add('show'); drawRoster();
 }
@@ -1997,22 +2007,51 @@ function drawRoster() {
   const body = bg.querySelector('#rost-body'), top = body.scrollTop;
   bg.querySelector('#rost-newteam').innerHTML = rosterTeamOpts('');
   const q = rostQ.toLowerCase();
-  const order = [];
-  data.members.forEach((m, ix) => order.push({ m, ix, ti: ORG.findIndex(t => t[0] === m.team) }));
-  order.sort((a, b) => ((a.ti < 0 ? 99 : a.ti) - (b.ti < 0 ? 99 : b.ti)) || ((b.m.lead ? 1 : 0) - (a.m.lead ? 1 : 0)) || (rankW(a.m.name) - rankW(b.m.name)) || (a.ix - b.ix));
+  const order = orgSorted(data.members).map(m => ({ m, ti: ORG.findIndex(t => t[0] === m.team) }));
   let h = '', last = null, shown = 0;
   for (const x of order) {
     if (q && !x.m.name.toLowerCase().includes(q)) continue;
     shown++;
     const label = x.ti < 0 ? '기타 (팀 없음)' : ORG[x.ti][0];
     if (label !== last) { last = label; h += `<div class="rost-team">${esc(label)}</div>`; }
-    h += `<div class="rost-row" data-id="${esc(x.m.id)}"><input class="r-name" value="${esc(x.m.name)}"><select class="r-team">${rosterTeamOpts(x.m.team)}</select><label class="r-chk"><input type="checkbox" class="r-lead" ${x.m.lead ? 'checked' : ''}>파트장</label><label class="r-chk"><input type="checkbox" class="r-leave" ${x.m.leave ? 'checked' : ''}>휴직</label><span class="r-del" title="삭제">삭제</span></div>`;
+    h += `<div class="rost-row" data-id="${esc(x.m.id)}" data-team="${esc(x.m.team || '')}"><span class="r-grip" title="누른 채 위아래로 끌어서 순서 변경">⠿</span><input class="r-name" value="${esc(x.m.name)}"><select class="r-team">${rosterTeamOpts(x.m.team)}</select><label class="r-chk"><input type="checkbox" class="r-lead" ${x.m.lead ? 'checked' : ''}>파트장</label><label class="r-chk"><input type="checkbox" class="r-leave" ${x.m.leave ? 'checked' : ''}>휴직</label><span class="r-del" title="삭제">삭제</span></div>`;
   }
   body.innerHTML = h || '<div class="rost-hint">검색 결과가 없어요.</div>';
   bg.querySelector('#rost-count').textContent = shown + ' / ' + data.members.length + '명';
   body.scrollTop = top;
 }
+// 같은 팀 안에서 순서 바꾸기: id 를 targetId 앞/뒤로. 팀 전체에 0,10,20… 순서값(ord)을 새로 매김
+function rosterMove(id, targetId, after) {
+  const m = data.members.find(x => x.id === id), t = data.members.find(x => x.id === targetId);
+  if (!m || !t || m === t || (m.team || '') !== (t.team || '')) return false;
+  const list = orgSorted(data.members.filter(x => (x.team || '') === (m.team || ''))).filter(x => x !== m);
+  const at = list.indexOf(t) + (after ? 1 : 0);
+  list.splice(at, 0, m);
+  list.forEach((x, i) => { x.ord = i * 10; });
+  return true;
+}
+function rosterDrag(body) {
+  let dragId = null; const clear = () => body.querySelectorAll('.drop-before,.drop-after').forEach(e => e.classList.remove('drop-before', 'drop-after'));
+  body.addEventListener('mousedown', (e) => { const g = e.target.closest('.r-grip'); if (g) g.closest('.rost-row').draggable = true; });
+  body.addEventListener('mouseup', () => body.querySelectorAll('.rost-row[draggable="true"]').forEach(r => r.draggable = false));
+  body.addEventListener('dragstart', (e) => { const r = e.target.closest && e.target.closest('.rost-row'); if (!r) return; dragId = r.dataset.id; r.classList.add('dragging'); if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch (_) {} } });
+  body.addEventListener('dragover', (e) => {
+    const r = e.target.closest && e.target.closest('.rost-row'); if (!r || !dragId) return;
+    if (r.dataset.team !== (data.members.find(x => x.id === dragId)?.team || '')) return;
+    e.preventDefault(); clear();
+    const b = r.getBoundingClientRect(); r.classList.add(e.clientY > b.top + b.height / 2 ? 'drop-after' : 'drop-before');
+  });
+  body.addEventListener('drop', (e) => {
+    const r = e.target.closest && e.target.closest('.rost-row'); if (!r || !dragId) return;
+    e.preventDefault(); const b = r.getBoundingClientRect();
+    const ok = rosterMove(dragId, r.dataset.id, e.clientY > b.top + b.height / 2);
+    dragId = null; clear(); if (ok) rosterRefresh();
+  });
+  body.addEventListener('dragend', () => { dragId = null; clear(); body.querySelectorAll('.dragging').forEach(r => { r.classList.remove('dragging'); r.draggable = false; }); });
+}
 function rosterRefresh() { persist(); drawRoster(); renderFilterSelect(); render(); }
+// 순서를 직접 정해 둔 팀이면 새로 들어온 사람은 맨 뒤에
+function rosterTail(m) { const peers = data.members.filter(x => x !== m && (x.team || '') === (m.team || '') && x.ord !== undefined); if (peers.length) m.ord = Math.max(...peers.map(x => x.ord)) + 10; }
 async function rosterChange(e) {
   const row = e.target.closest('.rost-row'); if (!row) return;
   const m = data.members.find(x => x.id === row.dataset.id); if (!m) return;
@@ -2040,7 +2079,7 @@ async function rosterAdd() {
   const nm = bg.querySelector('#rost-newname').value.trim(), team = bg.querySelector('#rost-newteam').value;
   if (!nm) return;
   if (data.members.some(x => x.name === nm)) { await showAlert('이미 같은 이름이 있어요: ' + nm); return; }
-  data.members.push({ id: uid(), name: nm, loginable: false, team, lead: false, leave: false });
+  const nmem = { id: uid(), name: nm, loginable: false, team, lead: false, leave: false }; data.members.push(nmem); rosterTail(nmem);
   bg.querySelector('#rost-newname').value = '';
   rosterRefresh();
 }
@@ -2058,7 +2097,7 @@ $('#org-btn').onclick = () => { const p = $('#org-panel'); p.hidden = !p.hidden;
   orgClosers.add({ el: { isConnected: true, contains: (t) => p.contains(t) || $('#org-btn').contains(t) }, close }); }
 $('#org-panel').onclick = (e) => orgTreeClick(e, orgOpenTeams, renderFilterSelect, (v) => { projFilter = v === '__ALL__' ? null : v; $('#org-panel').hidden = true; render(); });
 function calFilterTabsHTML() {
-  const loginMembers = data.members.filter(m => m.loginable !== false);
+  const loginMembers = orgSorted(data.members.filter(m => m.loginable !== false));
   const tabs = [{ name: '__ALL__', label: '전체' }]
     .concat(loginMembers.map(m => ({ name: m.name, label: m.name })));
   const cur = projFilter || '__ALL__';
