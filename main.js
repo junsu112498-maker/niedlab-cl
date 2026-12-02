@@ -195,8 +195,8 @@ function createOfficeWindow() {
   const bounds = pr.bounds ? clampToVisibleArea(pr.bounds) : null;
   const primary = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
-    width: bounds?.width || 720, height: bounds?.height || 560,
-    x: bounds?.x ?? (primary.x + primary.width - 740), y: bounds?.y ?? (primary.y + primary.height - 580),
+    width: bounds?.width || 860, height: bounds?.height || 620,
+    x: bounds?.x ?? (primary.x + primary.width - 880), y: bounds?.y ?? (primary.y + primary.height - 640),
     minWidth: 460, minHeight: 360,
     frame: false, alwaysOnTop: pr.onTop !== false, skipTaskbar: true, backgroundColor: '#1b1d2a',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
