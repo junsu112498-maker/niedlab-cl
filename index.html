@@ -1405,7 +1405,7 @@ function renameMember(oldName, newName) {
 
 function renderHome() {
   const list = $('#home-name-list');
-  const loginMembers = orgSorted(data.members.filter(m => m.loginable !== false));
+  const loginMembers = meFirst(orgSorted(data.members.filter(m => m.loginable !== false)));
 
   list.innerHTML = loginMembers.map(m => `
     <div class="home-name-row" data-id="${m.id}">
@@ -1498,7 +1498,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.2.1';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1905,6 +1905,8 @@ function orgSorted(list) {
   const key = (m) => { let team = m.team, lead = m.lead; if (team === undefined) { const o = orgOf(m.name); team = o ? o.team : ''; lead = o ? o.lead : false; } const ti = ORG.findIndex(t => t[0] === team); return [ti < 0 ? 99 : ti].concat(memKey(m, ixOf.get(m) ?? 999, lead)); };
   return list.map(m => ({ m, k: key(m) })).sort((a, b) => cmpKey(a.k, b.k)).map(x => x.m);
 }
+// 접속한 사람을 맨 앞으로
+function meFirst(list) { const me = currentUserName(); return me ? list.filter(m => m.name === me).concat(list.filter(m => m.name !== me)) : list; }
 function orgSplit() {
   const groups = new Map(), etc = [], leave = [], tiOf = new Map();
   data.members.forEach((m, ix) => {
@@ -1939,12 +1941,14 @@ function orgTreeHTML(cur, openSet, opt) {
   if (opt.showAll) ph += item('__ALL__', '전체');
   if (me && data.members.some(m => m.name === me)) ph += item(me, '내 이름 · ' + esc(me));
   let lastDept = null;
-  [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
+  const myTi = me ? tiOf.get(me) : undefined;   // 접속한 사람의 팀을 맨 위에, 기본으로 펼침
+  [...groups.keys()].sort((a, b) => (a === myTi ? -1 : b === myTi ? 1 : a - b)).forEach(ti => {
     const g = groups.get(ti);
     if (ORG[ti][1] !== lastDept) { lastDept = ORG[ti][1]; if (lastDept) ph += `<div class="og-dept">${esc(lastDept)}</div>`; }
     const cnt = g.reduce((n, x) => n + (open[x.m.name] || 0), 0);
-    const isOpen = openSet.has(ti) || curTi === ti;
-    ph += `<div class="og-team" data-ti="${ti}"><span>${isOpen ? '▾' : '▸'} ${esc(ORG[ti][0])}</span><span class="og-n">${g.length}명${cnt ? ' · 진행 ' + cnt : ''}</span></div>`;
+    const mine = ti === myTi;   // 내 팀은 'c번호' 키로 접힘을 기억 (기본은 펼침)
+    const isOpen = mine ? !openSet.has('c' + ti) : (curTi === ti || openSet.has(ti));
+    ph += `<div class="og-team" data-ti="${mine ? 'c' + ti : ti}"><span>${isOpen ? '▾' : '▸'} ${esc(ORG[ti][0])}${mine ? ' <span class="og-n">· 내 팀</span>' : ''}</span><span class="og-n">${g.length}명${cnt ? ' · 진행 ' + cnt : ''}</span></div>`;
     if (isOpen) ph += g.map(x => item(x.m.name, esc(x.m.name) + (x.lead ? ' ★' : ''), 'og-mem', open[x.m.name] || '')).join('');
   });
   const extra = (opt.extra && opt.extra !== '__ADD_NEW__' && !data.members.some(m => m.name === opt.extra)) ? [{ name: opt.extra }] : [];
@@ -2097,7 +2101,7 @@ $('#org-btn').onclick = () => { const p = $('#org-panel'); p.hidden = !p.hidden;
   orgClosers.add({ el: { isConnected: true, contains: (t) => p.contains(t) || $('#org-btn').contains(t) }, close }); }
 $('#org-panel').onclick = (e) => orgTreeClick(e, orgOpenTeams, renderFilterSelect, (v) => { projFilter = v === '__ALL__' ? null : v; $('#org-panel').hidden = true; render(); });
 function calFilterTabsHTML() {
-  const loginMembers = orgSorted(data.members.filter(m => m.loginable !== false));
+  const loginMembers = meFirst(orgSorted(data.members.filter(m => m.loginable !== false)));
   const tabs = [{ name: '__ALL__', label: '전체' }]
     .concat(loginMembers.map(m => ({ name: m.name, label: m.name })));
   const cur = projFilter || '__ALL__';
