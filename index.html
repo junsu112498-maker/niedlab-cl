@@ -202,14 +202,18 @@
   #sidebar .search-wrap { padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 6px; }
   #sidebar .search-wrap input { width: 100%; background: var(--bg); }
   #org-btn { width: 100%; text-align: left; font-size: 12px; padding: 6px 8px; background: var(--bg-side); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--ink); cursor: pointer; display: flex; justify-content: space-between; }
-  #org-panel { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); font-size: 12px; }
-  #org-panel .og-item, #org-panel .og-team { padding: 6px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
-  #org-panel .og-item:hover, #org-panel .og-team:hover { background: var(--hover); }
-  #org-panel .og-item.sel { background: var(--sel); font-weight: 600; }
-  #org-panel .og-team { font-weight: 600; border-top: 1px solid var(--line); }
-  #org-panel .og-dept { padding: 6px 10px 2px; font-size: 10px; color: var(--ink-soft); letter-spacing: .04em; }
-  #org-panel .og-mem { padding-left: 24px; font-weight: 400; }
-  #org-panel .og-n { color: var(--ink-soft); font-size: 11px; }
+  .org-panel { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); font-size: 12px; }
+  .og-item, .og-team { padding: 6px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+  .og-item:hover, .og-team:hover { background: var(--hover); }
+  .og-item.sel { background: var(--sel); font-weight: 600; }
+  .og-team { font-weight: 600; border-top: 1px solid var(--line); }
+  .og-dept { padding: 6px 10px 2px; font-size: 10px; color: var(--ink-soft); letter-spacing: .04em; }
+  .og-mem { padding-left: 24px; font-weight: 400; }
+  .og-n { color: var(--ink-soft); font-size: 11px; }
+  .orgpick { position: relative; display: inline-block; }
+  .orgpick-btn { min-width: 150px; text-align: left; font-size: 12px; padding: 5px 8px; background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--ink); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  .orgpick-panel { position: absolute; top: 100%; left: 0; z-index: 50; width: 250px; max-height: 340px; box-shadow: var(--shadow); margin-top: 2px; }
+  .og-add { color: var(--blue); border-top: 1px solid var(--line); }
   #proj-filter { width: 100%; font-size: 12px; padding: 6px 8px; background: var(--bg-side); }
   #proj-list { flex: 1; overflow-y: auto; padding: 4px 0 20px; }
   .proj-group-label { font-size: 10px; letter-spacing: .12em; color: var(--gray); padding: 14px 16px 6px; user-select: none; }
@@ -1032,7 +1036,7 @@
         <input id="search" placeholder="프로젝트 검색">
         <select id="proj-filter" style="display:none"></select>
         <button id="org-btn" type="button"></button>
-        <div id="org-panel" hidden></div>
+        <div id="org-panel" class="org-panel" hidden></div>
       </div>
       <div id="proj-list"></div>
     </div>
@@ -1297,15 +1301,42 @@ function roleOptionsHTML(selected) {
 }
 function memberOptionsHTML(selectedName) {
   const me = currentUserName();
-  const names = data.members.map(m => m.name);
-  const ordered = [];
-  if (me && names.includes(me)) ordered.push(me);
-  const rest = names.filter(n => n !== me).sort((a, b) => a.localeCompare(b, 'ko'));
-  ordered.push(...rest);
-  if (selectedName && !ordered.includes(selectedName)) ordered.unshift(selectedName); // 삭제된 사람 등 기존 값 보존
-  if (!ordered.length) ordered.push('');
-  const opts = ordered.map(n => `<option value="${esc(n)}" ${n === selectedName ? 'selected' : ''}>${n ? esc(n) : '(이름 없음)'}</option>`).join('');
-  return opts + `<option value="__ADD_NEW__">+ 새 이름 추가...</option>`;
+  const { groups, etc, leave } = orgSplit();
+  const opt = (n) => `<option value="${esc(n)}" ${n === selectedName ? 'selected' : ''}>${n ? esc(n) : '(이름 없음)'}</option>`;
+  let h = '';
+  if (me && data.members.some(m => m.name === me)) h += `<optgroup label="나">${opt(me)}</optgroup>`;
+  [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
+    const g = groups.get(ti).sort((a, b) => (b.o.lead - a.o.lead) || (a.o.pi - b.o.pi));
+    h += `<optgroup label="${esc(ORG[ti][0])}">${g.map(x => opt(x.m.name)).join('')}</optgroup>`;
+  });
+  const rest = etc.map(m => m.name).sort((a, b) => a.localeCompare(b, 'ko'));
+  if (selectedName && !data.members.some(m => m.name === selectedName)) rest.unshift(selectedName); // 삭제된 사람 등 기존 값 보존
+  if (rest.length) h += `<optgroup label="기타">${rest.map(opt).join('')}</optgroup>`;
+  if (leave.length) h += `<optgroup label="휴직">${leave.map(m => opt(m.name)).join('')}</optgroup>`;
+  if (!h) h = opt('');
+  return h + `<option value="__ADD_NEW__">+ 새 이름 추가...</option>`;
+}
+// 프로젝트 담당자 이름 선택: 숨은 select(값 저장용) 옆에 사이드바와 같은 조직도 패널을 붙임
+function bindOrgPicker(sel) {
+  if (!sel || sel.dataset.orgp) return; sel.dataset.orgp = '1'; sel.style.display = 'none';
+  const wrap = document.createElement('span'); wrap.className = 'orgpick';
+  wrap.innerHTML = '<button type="button" class="orgpick-btn"></button><div class="org-panel orgpick-panel" hidden></div>';
+  sel.after(wrap);
+  const btn = wrap.firstChild, pnl = wrap.lastChild, openSet = new Set();
+  const draw = () => {
+    const v = sel.value;
+    btn.innerHTML = `<span>${esc(v && v !== '__ADD_NEW__' ? v : '이름 선택')}</span><span>${pnl.hidden ? '▾' : '▴'}</span>`;
+    if (!pnl.hidden) pnl.innerHTML = orgTreeHTML(v, openSet, { showAdd: true, extra: v });
+  };
+  new MutationObserver(draw).observe(sel, { childList: true });
+  sel.addEventListener('orgsync', draw);
+  btn.onclick = () => { pnl.hidden = !pnl.hidden; draw(); };
+  pnl.onclick = (e) => orgTreeClick(e, openSet, draw, (v) => {
+    pnl.hidden = true;
+    if (v === '__ADD_NEW__') { sel.value = '__ADD_NEW__'; sel.dispatchEvent(new Event('change')); }
+    else { sel.value = v; draw(); }
+  });
+  draw();
 }
 // 담당자 이름 select에서 "+ 새 이름 추가..."를 고르면 바로 이름목록에 등록하고 그 자리에서 선택되게 함
 // 담당자 폼의 연필 버튼: 지금 select에 선택된 이름을 바로 고칠 수 있게 함 (이름목록 + 기존 배정/작성 기록 전체에 반영)
@@ -1338,7 +1369,7 @@ function bindMemberSelect(selectEl) {
       }
       selectEl.innerHTML = memberOptionsHTML(name);
     } else {
-      selectEl.value = prevValue;
+      selectEl.value = prevValue; selectEl.dispatchEvent(new Event('orgsync'));
     }
   };
 }
@@ -1452,7 +1483,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.0.1';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1523,7 +1554,7 @@ function remoteIndex(arrs) {
   for (const c of CLOUD_COLS) { idx[c] = {}; for (const it of arrs[c]) idx[c][it.id] = canonStr(it); }
   return idx;
 }
-const hasLocalContent = () => CLOUD_COLS.some(c => (data[c] || []).length > 0);
+const hasLocalContent = () => CLOUD_COLS.some(c => (data[c] || []).filter(x => !(c === 'members' && String(x.id).startsWith('org_'))).length > 0); // 조직도로 자동 채운 이름은 '내용'으로 안 침
 function deferWhileEditing(fn) {
   const a = document.activeElement;
   const typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName);
@@ -1827,12 +1858,8 @@ function orgOf(memberName) {   // "박소연이사님", "조민영 마스터(999
   const hit = ORG_MAP.filter(o => n.startsWith(o.name));
   return hit.length === 1 ? hit[0] : null;
 }
-function renderFilterSelect() {
-  const el = $('#proj-filter'); const me = currentUserName();
-  const open = {}; for (const p of data.projects) if (p.status === '진행중') for (const a of (p.assignees || [])) open[a.name] = (open[a.name] || 0) + 1;
-  const label = (m) => `${esc(m.name)}${open[m.name] ? ' · ' + open[m.name] : ''}`;
-  const opt = (m) => `<option value="${esc(m.name)}">${label(m)}</option>`;
-  const groups = new Map(); const etc = []; const leave = [];
+function orgSplit() {
+  const groups = new Map(), etc = [], leave = [];
   for (const m of data.members) {
     const o = orgOf(m.name);
     if (!o) { etc.push(m); continue; }
@@ -1840,44 +1867,49 @@ function renderFilterSelect() {
     if (!groups.has(o.ti)) groups.set(o.ti, []);
     groups.get(o.ti).push({ m, o });
   }
-  let html = `<option value="__ALL__">전체</option>`;
-  if (me && data.members.some(m => m.name === me)) html += `<optgroup label="내 프로젝트"><option value="${esc(me)}">${esc(me)}</option></optgroup>`;
-  [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
-    const g = groups.get(ti).sort((a, b) => (b.o.lead - a.o.lead) || (a.o.pi - b.o.pi));
-    html += `<optgroup label="${esc(ORG[ti][0] + (ORG[ti][1] ? ' · ' + ORG[ti][1] : ''))}">${g.map(x => opt(x.m)).join('')}</optgroup>`;
-  });
-  if (etc.length) html += `<optgroup label="기타 (팀 미지정)">${etc.sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(opt).join('')}</optgroup>`;
-  if (leave.length) html += `<optgroup label="휴직">${leave.map(opt).join('')}</optgroup>`;
-  el.innerHTML = html;
-  el.value = projFilter || '__ALL__';
-  // 조직도 패널 (팀 이름을 클릭하면 펼쳐짐)
-  const cur = projFilter || '__ALL__';
-  const curOrg = projFilter ? orgOf(projFilter) : null;
+  return { groups, etc, leave };
+}
+// 조직도 트리 (사이드바 필터, 프로젝트 담당자 선택이 같이 씀). opt: {counts, showAll, showMe, showAdd, extra}
+function orgTreeHTML(cur, openSet, opt) {
+  opt = opt || {}; const open = opt.counts || {}; const me = currentUserName();
+  const { groups, etc, leave } = orgSplit();
+  const curOrg = cur ? orgOf(cur) : null;
   const item = (v, text, cls, n) => `<div class="og-item ${cls || ''} ${v === cur ? 'sel' : ''}" data-v="${esc(v)}"><span>${text}</span>${n ? `<span class="og-n">${n}</span>` : ''}</div>`;
-  let ph = item('__ALL__', '전체');
-  if (me && data.members.some(m => m.name === me)) ph += item(me, '내 프로젝트 · ' + esc(me));
+  let ph = '';
+  if (opt.showAll) ph += item('__ALL__', '전체');
+  if (me && data.members.some(m => m.name === me)) ph += item(me, '내 이름 · ' + esc(me));
   let lastDept = null;
   [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
     const g = groups.get(ti).sort((a, b) => (b.o.lead - a.o.lead) || (a.o.pi - b.o.pi));
     if (ORG[ti][1] !== lastDept) { lastDept = ORG[ti][1]; if (lastDept) ph += `<div class="og-dept">${esc(lastDept)}</div>`; }
     const cnt = g.reduce((n, x) => n + (open[x.m.name] || 0), 0);
-    const isOpen = orgOpenTeams.has(ti) || (curOrg && curOrg.ti === ti && !curOrg.leave);
+    const isOpen = openSet.has(ti) || (curOrg && curOrg.ti === ti && !curOrg.leave);
     ph += `<div class="og-team" data-ti="${ti}"><span>${isOpen ? '▾' : '▸'} ${esc(ORG[ti][0])}</span><span class="og-n">${g.length}명${cnt ? ' · 진행 ' + cnt : ''}</span></div>`;
     if (isOpen) ph += g.map(x => item(x.m.name, esc(x.m.name) + (x.o.lead ? ' ★' : ''), 'og-mem', open[x.m.name] || '')).join('');
   });
-  const fold = (key, title, arr) => { if (!arr.length) return ''; const isOpen = orgOpenTeams.has(key) || arr.some(m => m.name === projFilter); return `<div class="og-team" data-ti="${key}"><span>${isOpen ? '▾' : '▸'} ${title}</span><span class="og-n">${arr.length}명</span></div>` + (isOpen ? arr.map(m => item(m.name, esc(m.name), 'og-mem', open[m.name] || '')).join('') : ''); };
-  ph += fold('etc', '기타 (팀 미지정)', etc) + fold('leave', '휴직', leave);
-  const pnl = $('#org-panel'); pnl.innerHTML = ph;
-  $('#org-btn').innerHTML = `<span>${esc(projFilter ? projFilter : '전체')}</span><span>${pnl.hidden ? '▾' : '▴'}</span>`;
+  const extra = (opt.extra && !data.members.some(m => m.name === opt.extra)) ? [{ name: opt.extra }] : [];
+  const fold = (key, title, arr) => { if (!arr.length) return ''; const isOpen = openSet.has(key) || arr.some(m => m.name === cur); return `<div class="og-team" data-ti="${key}"><span>${isOpen ? '▾' : '▸'} ${title}</span><span class="og-n">${arr.length}명</span></div>` + (isOpen ? arr.map(m => item(m.name, esc(m.name), 'og-mem', open[m.name] || '')).join('') : ''); };
+  ph += fold('etc', '기타 (팀 미지정)', etc.concat(extra)) + fold('leave', '휴직', leave);
+  if (opt.showAdd) ph += `<div class="og-item og-add" data-v="__ADD_NEW__"><span>+ 새 이름 추가...</span></div>`;
+  return ph;
+}
+function orgTreeClick(e, openSet, redraw, onPick) {
+  const t = e.target.closest('.og-team'), it = e.target.closest('.og-item');
+  if (t) { const k = isNaN(t.dataset.ti) ? t.dataset.ti : +t.dataset.ti; openSet.has(k) ? openSet.delete(k) : openSet.add(k); redraw(); }
+  else if (it) onPick(it.dataset.v);
 }
 const orgOpenTeams = new Set();
+function renderFilterSelect() {
+  const el = $('#proj-filter');
+  const openCnt = {}; for (const p of data.projects) if (p.status === '진행중') for (const a of (p.assignees || [])) openCnt[a.name] = (openCnt[a.name] || 0) + 1;
+  let html = `<option value="__ALL__">전체</option>` + data.members.map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
+  el.innerHTML = html; el.value = projFilter || '__ALL__';
+  const pnl = $('#org-panel');
+  pnl.innerHTML = orgTreeHTML(projFilter || '__ALL__', orgOpenTeams, { counts: openCnt, showAll: true });
+  $('#org-btn').innerHTML = `<span>${esc(projFilter ? projFilter : '전체')}</span><span>${pnl.hidden ? '▾' : '▴'}</span>`;
+}
 $('#org-btn').onclick = () => { const p = $('#org-panel'); p.hidden = !p.hidden; renderFilterSelect(); };
-$('#org-panel').onclick = (e) => {
-  const t = e.target.closest('.og-team'), it = e.target.closest('.og-item');
-  if (t) { const k = isNaN(t.dataset.ti) ? t.dataset.ti : +t.dataset.ti; orgOpenTeams.has(k) ? orgOpenTeams.delete(k) : orgOpenTeams.add(k); renderFilterSelect(); }
-  else if (it) { projFilter = it.dataset.v === '__ALL__' ? null : it.dataset.v; $('#org-panel').hidden = true; render(); }
-};
-
+$('#org-panel').onclick = (e) => orgTreeClick(e, orgOpenTeams, renderFilterSelect, (v) => { projFilter = v === '__ALL__' ? null : v; $('#org-panel').hidden = true; render(); });
 function calFilterTabsHTML() {
   const loginMembers = data.members.filter(m => m.loginable !== false);
   const tabs = [{ name: '__ALL__', label: '전체' }]
@@ -2571,7 +2603,7 @@ function bindProjectEvents(p) {
     $('#a-cancel').onclick = doCancelAssignee;
     $('#a-role').onkeydown = (e) => { if (e.key === 'Enter') $('#a-name').focus(); if (e.key === 'Escape') doCancelAssignee(); };
     $('#a-name').onkeydown = (e) => { if (e.key === 'Enter') doSaveAssignee(); if (e.key === 'Escape') doCancelAssignee(); };
-    bindMemberSelect($('#a-name'));
+    bindMemberSelect($('#a-name')); bindOrgPicker($('#a-name'));
     bindNameEditBtn($('#a-name-edit'), $('#a-name'));
     $('#a-role').focus();
   }
@@ -2590,7 +2622,7 @@ function bindProjectEvents(p) {
     $('#ae-cancel').onclick = doCancelEditAssignee;
     $('#ae-role').onkeydown = (e) => { if (e.key === 'Enter') $('#ae-name').focus(); if (e.key === 'Escape') doCancelEditAssignee(); };
     $('#ae-name').onkeydown = (e) => { if (e.key === 'Enter') doSaveEditAssignee(); if (e.key === 'Escape') doCancelEditAssignee(); };
-    bindMemberSelect($('#ae-name'));
+    bindMemberSelect($('#ae-name')); bindOrgPicker($('#ae-name'));
     bindNameEditBtn($('#ae-name-edit'), $('#ae-name'));
     $('#ae-role').focus();
   }
@@ -4129,6 +4161,10 @@ $('#btn-worklog').onclick = () => { view = 'worklog'; render(); };
   if (fallbackAuthor) {
     for (const s of data.schedules) { if (!s.author) { s.author = fallbackAuthor; migrated = true; } }
     for (const m of data.memos) { if (!m.author) { m.author = fallbackAuthor; migrated = true; } }
+  }
+  /* 조직도(ORG) 이름을 이름목록에 채움 — 담당자 전용(loginable:false), id 고정이라 여러 PC에서 해도 중복 안 생김 */
+  for (const o of ORG_MAP) {
+    if (!data.members.some(m => m.name.startsWith(o.name))) { data.members.push({ id: 'org_' + o.name, name: o.name, loginable: false }); migrated = true; }
   }
   if (migrated) persist();
   // 마지막으로 열어봤던 프로젝트가 아직 있으면 그걸 먼저, 없으면 기존 방식(진행중 → 첫 항목)
