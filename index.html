@@ -1499,7 +1499,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.2';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -4451,7 +4451,7 @@ function setupPresence(db, F, win) {
 })();
 </script>
 <style>
-  #bot-fab { position: fixed; right: 22px; bottom: 22px; z-index: 850; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); font-size: 22px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  #bot-fab { position: fixed; right: 22px; bottom: 22px; z-index: 850; width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
   #bot-fab.hide { display: none; }
   #bot-panel { position: fixed; right: 22px; bottom: 22px; z-index: 860; width: 380px; height: min(600px, calc(100vh - 80px)); background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); display: none; flex-direction: column; overflow: hidden; }
   #bot-panel.show { display: flex; }
@@ -5356,7 +5356,7 @@ function setupPresence(db, F, win) {
   }
 
   /* ---------- 화면 ---------- */
-  const fab = document.createElement('button'); fab.id = 'bot-fab'; fab.title = '업무 봇'; fab.textContent = '💬';
+  const fab = document.createElement('button'); fab.id = 'bot-fab'; fab.title = '업무 봇'; fab.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.48 3 2 6.92 2 11.75c0 2.6 1.3 4.93 3.36 6.53L4.5 21.5l3.84-1.94c1.13.33 2.35.5 3.66.5 5.52 0 10-3.92 10-8.75S17.52 3 12 3zm-4.5 10a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm4.5 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm4.5 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>';
   const panel = document.createElement('div'); panel.id = 'bot-panel';
   panel.innerHTML = `<div class="bot-top"><b>업무 봇</b><span class="bot-sub">앱 안의 자료에서 찾고, 추가도 해줘요</span><button id="bot-clear" title="대화 지우기">지우기</button><button id="bot-close" title="닫기">✕</button></div>
     <div id="bot-log"></div>
@@ -5535,6 +5535,8 @@ function setupPresence(db, F, win) {
   function updateCard() { const s = document.getElementById('oc-s'); if (!s) return; s.textContent = stateObj().online.length + '명 접속 중 · 열기'; const d = document.getElementById('oc-dots'); if (d) d.innerHTML = dotsHTML(); }
   window.officeBindCard = () => { const el = document.getElementById('d2-office'); if (el) el.onclick = () => window.officeToggle(); };
   window.__officeHub = { stateObj, handle, push: () => push(true), get live() { return live; }, get serverCfg() { return serverCfg; } };
+  // 앱이 이 코드보다 먼저 홈 화면을 그렸을 수 있음 → 카드가 빠졌으면 다시 그림
+  setTimeout(() => { try { if (view === 'dashboard' && !document.getElementById('d2-office')) render(); } catch (e) {} }, 0);
 })();
 </script>
 </body>

@@ -385,10 +385,10 @@ const OFF1 = 8, CEN0 = 9, CEN1 = 20, LOU0 = 21;
 const FACE = { '+y': [false, false], '+x': [false, true], '-y': [true, true], '-x': [true, false] };   // [뒷모습, 좌우뒤집기]
 function buildLayout() {
   const n = Math.max(1, S.members.length);
-  const units = Math.max(3, Math.ceil(n / 6));
+  const units = Math.max(4, Math.ceil(n / 6));
   const RW = 30, RD = Math.max(18, 2 + units * 5), TC1 = 3, BC0 = RD - 4, MID = Math.floor((TC1 + 1 + BC0) / 2);
   const K = (x, y) => x + ',' + y;
-  const L = { RW, RD, TC1, BC0, MID, K, objs: [], blocked: new Set(), edges: new Set(), spots: [], desks: [] };
+  const L = { RW, RD, TC1, BC0, MID, K, objs: [], blocked: new Set(), edges: new Set(), spots: [], desks: [], npcs: [] };
   const block = (x, y) => L.blocked.add(K(x, y));
   const obj = (o) => L.objs.push(o);
   const edge = (a, b, c, d) => { L.edges.add(`${a},${b}>${c},${d}`); L.edges.add(`${c},${d}>${a},${b}`); };
@@ -414,10 +414,11 @@ function buildLayout() {
   for (let u = 0; u < units; u++) {   // 빈 자리도 책상은 놓아둠 (사진처럼 꽉 찬 사무실)
     const y0 = 1 + u * 5;
     for (const flip of [false, true]) for (const c of cols) {
-      const m = i < n ? S.members[i] : null; i++;
+      const m = i < n ? S.members[i] : null; const slot = i; i++;
       const ty = y0 + (flip ? 2 : 1), cy = flip ? y0 + 3 : y0, face = flip ? '-y' : '+y';
-      const d = { id: m ? m.id : null, tx: c, ty, flip, endR: c !== 1, chair: { x: c, y: cy }, face };
-      if (m) L.desks.push(d);
+      const npcId = !m && H('npc' + slot) % 100 < 85 ? 'npc' + slot : null;   // 빈 자리 대부분에 이름 없는 동료
+      const d = { id: m ? m.id : npcId, npc: !m && !!npcId, tx: c, ty, flip, endR: c !== 1, chair: { x: c, y: cy }, face };
+      if (m) L.desks.push(d); else if (npcId) L.npcs.push(d);
       block(c, ty); block(c + 1, ty); block(c, cy); block(c + 1, cy);
       obj({ desk: d, wx: c * T, wy: ty * T, d: c + 1 + ty + 0.5 });
       chair('mesh', face, c, cy, 8);
@@ -470,10 +471,10 @@ function bfs(L, a, b) {
 }
 const EPOCH = 30000;
 function endOf(id, e, L) {
-  const d = L.desks.find(x => x.id === id); if (!d) return null;
+  const d = L.desks.find(x => x.id === id) || L.npcs.find(x => x.id === id); if (!d) return null;
   const h = H(id + ':' + e);
   const home = { x: d.chair.x, y: d.chair.y, face: d.face, pose: 'sit', z: 0, ox: 8, home: true };
-  if (h % 100 < 52) return home;
+  if (h % 100 < (d.npc ? 62 : 52)) return home;
   const sp = L.spots.filter(s => !(s.n === '동료' && s.x === d.chair.x && Math.abs(s.y - d.chair.y) <= 1));
   return sp[(h >>> 8) % sp.length] || home;
 }
@@ -590,14 +591,16 @@ function drawScene(t) {
   const deskHit = [];
   for (const o of L.objs) {
     if (o.desk) {
-      const d = o.desk, c = d.id ? cfgOf(d.id) : { desk: [] }, s = cubicleSprite(d.flip, !!d.id && online.has(d.id), c.desk || [], night, d.endR);
+      const d = o.desk, c = d.id ? cfgOf(d.id) : { desk: [] }, s = cubicleSprite(d.flip, !!d.id && (d.npc || online.has(d.id)), c.desk || [], night, d.endR);
       list.push({ d: o.d, f: () => blit(s, o.wx, o.wy) });
-      if (d.id) deskHit.push({ id: d.id, P: P(d.tx * T + 16, d.ty * T + 8, 14) });
+      if (d.id && !d.npc) deskHit.push({ id: d.id, P: P(d.tx * T + 16, d.ty * T + 8, 14) });
     } else { const s = o.s(); list.push({ d: o.d, f: () => blit(s, o.wx, o.wy) }); }
   }
   const people = [];
   for (const d of L.desks) if (online.has(d.id)) { const p = posAt(d.id, t, L); if (p) people.push(Object.assign({ id: d.id }, p)); }
-  for (const p of people) {
+  const extras = [];
+  for (const d of L.npcs) { const p = posAt(d.id, t, L); if (p) extras.push(Object.assign({ id: d.id, npc: true }, p)); }
+  for (const p of people.concat(extras)) {
     const av = cfgOf(p.id).av; const fr = p.walking ? (p.frame | 0) % 4 : 0;
     const s = charSprite(av, p.pose, p.back, fr, p.mirror);
     list.push({ d: (p.x + p.y) / T, f: () => {
