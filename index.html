@@ -201,6 +201,15 @@
   }
   #sidebar .search-wrap { padding: 14px 14px 8px; display: flex; flex-direction: column; gap: 6px; }
   #sidebar .search-wrap input { width: 100%; background: var(--bg); }
+  #org-btn { width: 100%; text-align: left; font-size: 12px; padding: 6px 8px; background: var(--bg-side); border: 1px solid var(--line-strong); border-radius: var(--radius); color: var(--ink); cursor: pointer; display: flex; justify-content: space-between; }
+  #org-panel { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--bg); font-size: 12px; }
+  #org-panel .og-item, #org-panel .og-team { padding: 6px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 6px; }
+  #org-panel .og-item:hover, #org-panel .og-team:hover { background: var(--hover); }
+  #org-panel .og-item.sel { background: var(--sel); font-weight: 600; }
+  #org-panel .og-team { font-weight: 600; border-top: 1px solid var(--line); }
+  #org-panel .og-dept { padding: 6px 10px 2px; font-size: 10px; color: var(--ink-soft); letter-spacing: .04em; }
+  #org-panel .og-mem { padding-left: 24px; font-weight: 400; }
+  #org-panel .og-n { color: var(--ink-soft); font-size: 11px; }
   #proj-filter { width: 100%; font-size: 12px; padding: 6px 8px; background: var(--bg-side); }
   #proj-list { flex: 1; overflow-y: auto; padding: 4px 0 20px; }
   .proj-group-label { font-size: 10px; letter-spacing: .12em; color: var(--gray); padding: 14px 16px 6px; user-select: none; }
@@ -1021,7 +1030,9 @@
     <div id="sidebar">
       <div class="search-wrap">
         <input id="search" placeholder="프로젝트 검색">
-        <select id="proj-filter"></select>
+        <select id="proj-filter" style="display:none"></select>
+        <button id="org-btn" type="button"></button>
+        <div id="org-panel" hidden></div>
       </div>
       <div id="proj-list"></div>
     </div>
@@ -1441,7 +1452,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '1.9.2';
+const APP_VERSION = '2.0.0';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -1795,12 +1806,77 @@ function calEvHTML(s, projMap, today) {
     <span class="ev-label">${esc(s.title)}</span>${asgOf(s).length ? `<span class="ev-av">${esc(initials(asgOf(s)[0]))}${asgOf(s).length > 1 ? '+' + (asgOf(s).length - 1) : ''}</span>` : ''}</div>`;
 }
 
-function renderFilterSelect() {
-  const el = $('#proj-filter');
-  el.innerHTML = `<option value="__ALL__">전체</option>` +
-    data.members.map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
-  el.value = projFilter || '__ALL__';
+/* ---------------- 조직도 (내선번호 안내 2026.11 기준: 이름·팀·직책만 사용) ---------------- */
+// 팀 이름 | 소속(본부) | 사람들 "이름" 또는 "이름*"(파트장) 또는 "이름~"(휴직)
+const ORG = [
+  ['임원진', '', '최갑선 김주영 송세린 전미란 김관수 박소연 성은화 원규하 오현서~'],
+  ['DS.P 777', '1본부 익스테리어', '김다혜* 백인우 이유현 강유나 김우경 강주연 정예솜~'],
+  ['DS.P 950', '1본부 익스테리어', '최성훈* 이진규 김보민 권효림 박가은 최보윤'],
+  ['DS.P 888', '2본부 익스테리어', '노호율* 권수환 이찬미 감유정 양도담 이호현 백성찬 양근우 정혜윤 최승은~'],
+  ['DS.P 202', '2본부 익스테리어', '장석규* 강준희 권기량 김현정 문소연 양정은 정주혜 김솔아'],
+  ['DS.P 222', '3본부 익스테리어', '이희성* 김다영 박혜인 김성찬'],
+  ['DS.P 999', '3본부 익스테리어', '조민영* 이채원 이현영 최상현 최호정'],
+  ['DS.P 007', '4본부 인테리어', '하민경* 김도형 김성민 김슬기 김유환 차가영 한새연 구가현 김난영 박예린'],
+  ['N-Studio', '지원본부', '이승선* 김미화 함승호 김봉관 김현진'],
+  ['A-Studio', '지원본부', '윤서아* 김혜빈 김희선 방준수 이시연 이홍규 심지은~'],
+  ['경영지원파트', '사업지원부', '김은주* 장은정 임하영'],
+];
+const ORG_MAP = (() => { const m = []; ORG.forEach(([team, dept, ppl], ti) => ppl.split(/\s+/).forEach((tok, pi) => { const lead = tok.endsWith('*'), leave = tok.endsWith('~'); m.push({ name: tok.replace(/[*~]/g, ''), team, dept, ti, pi, lead, leave }); })); return m; })();
+function orgOf(memberName) {   // "박소연이사님", "조민영 마스터(999 파트장)" 처럼 이름 뒤에 직급이 붙어 있어도 맨 앞 이름으로 찾는다
+  const n = String(memberName || '').trim(); if (!n) return null;
+  const hit = ORG_MAP.filter(o => n.startsWith(o.name));
+  return hit.length === 1 ? hit[0] : null;
 }
+function renderFilterSelect() {
+  const el = $('#proj-filter'); const me = currentUserName();
+  const open = {}; for (const p of data.projects) if (p.status === '진행중') for (const a of (p.assignees || [])) open[a.name] = (open[a.name] || 0) + 1;
+  const label = (m) => `${esc(m.name)}${open[m.name] ? ' · ' + open[m.name] : ''}`;
+  const opt = (m) => `<option value="${esc(m.name)}">${label(m)}</option>`;
+  const groups = new Map(); const etc = []; const leave = [];
+  for (const m of data.members) {
+    const o = orgOf(m.name);
+    if (!o) { etc.push(m); continue; }
+    if (o.leave) { leave.push(m); continue; }
+    if (!groups.has(o.ti)) groups.set(o.ti, []);
+    groups.get(o.ti).push({ m, o });
+  }
+  let html = `<option value="__ALL__">전체</option>`;
+  if (me && data.members.some(m => m.name === me)) html += `<optgroup label="내 프로젝트"><option value="${esc(me)}">${esc(me)}</option></optgroup>`;
+  [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
+    const g = groups.get(ti).sort((a, b) => (b.o.lead - a.o.lead) || (a.o.pi - b.o.pi));
+    html += `<optgroup label="${esc(ORG[ti][0] + (ORG[ti][1] ? ' · ' + ORG[ti][1] : ''))}">${g.map(x => opt(x.m)).join('')}</optgroup>`;
+  });
+  if (etc.length) html += `<optgroup label="기타 (팀 미지정)">${etc.sort((a, b) => a.name.localeCompare(b.name, 'ko')).map(opt).join('')}</optgroup>`;
+  if (leave.length) html += `<optgroup label="휴직">${leave.map(opt).join('')}</optgroup>`;
+  el.innerHTML = html;
+  el.value = projFilter || '__ALL__';
+  // 조직도 패널 (팀 이름을 클릭하면 펼쳐짐)
+  const cur = projFilter || '__ALL__';
+  const curOrg = projFilter ? orgOf(projFilter) : null;
+  const item = (v, text, cls, n) => `<div class="og-item ${cls || ''} ${v === cur ? 'sel' : ''}" data-v="${esc(v)}"><span>${text}</span>${n ? `<span class="og-n">${n}</span>` : ''}</div>`;
+  let ph = item('__ALL__', '전체');
+  if (me && data.members.some(m => m.name === me)) ph += item(me, '내 프로젝트 · ' + esc(me));
+  let lastDept = null;
+  [...groups.keys()].sort((a, b) => a - b).forEach(ti => {
+    const g = groups.get(ti).sort((a, b) => (b.o.lead - a.o.lead) || (a.o.pi - b.o.pi));
+    if (ORG[ti][1] !== lastDept) { lastDept = ORG[ti][1]; if (lastDept) ph += `<div class="og-dept">${esc(lastDept)}</div>`; }
+    const cnt = g.reduce((n, x) => n + (open[x.m.name] || 0), 0);
+    const isOpen = orgOpenTeams.has(ti) || (curOrg && curOrg.ti === ti && !curOrg.leave);
+    ph += `<div class="og-team" data-ti="${ti}"><span>${isOpen ? '▾' : '▸'} ${esc(ORG[ti][0])}</span><span class="og-n">${g.length}명${cnt ? ' · 진행 ' + cnt : ''}</span></div>`;
+    if (isOpen) ph += g.map(x => item(x.m.name, esc(x.m.name) + (x.o.lead ? ' ★' : ''), 'og-mem', open[x.m.name] || '')).join('');
+  });
+  const fold = (key, title, arr) => { if (!arr.length) return ''; const isOpen = orgOpenTeams.has(key) || arr.some(m => m.name === projFilter); return `<div class="og-team" data-ti="${key}"><span>${isOpen ? '▾' : '▸'} ${title}</span><span class="og-n">${arr.length}명</span></div>` + (isOpen ? arr.map(m => item(m.name, esc(m.name), 'og-mem', open[m.name] || '')).join('') : ''); };
+  ph += fold('etc', '기타 (팀 미지정)', etc) + fold('leave', '휴직', leave);
+  const pnl = $('#org-panel'); pnl.innerHTML = ph;
+  $('#org-btn').innerHTML = `<span>${esc(projFilter ? projFilter : '전체')}</span><span>${pnl.hidden ? '▾' : '▴'}</span>`;
+}
+const orgOpenTeams = new Set();
+$('#org-btn').onclick = () => { const p = $('#org-panel'); p.hidden = !p.hidden; renderFilterSelect(); };
+$('#org-panel').onclick = (e) => {
+  const t = e.target.closest('.og-team'), it = e.target.closest('.og-item');
+  if (t) { const k = isNaN(t.dataset.ti) ? t.dataset.ti : +t.dataset.ti; orgOpenTeams.has(k) ? orgOpenTeams.delete(k) : orgOpenTeams.add(k); renderFilterSelect(); }
+  else if (it) { projFilter = it.dataset.v === '__ALL__' ? null : it.dataset.v; $('#org-panel').hidden = true; render(); }
+};
 
 function calFilterTabsHTML() {
   const loginMembers = data.members.filter(m => m.loginable !== false);
