@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도트 사무실</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1d2a; color: #e8e8f0; font-family: 'Pretendard', -apple-system, 'Malgun Gothic', sans-serif; user-select: none; }
+  #wrap { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  #head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #252839; border-bottom: 1px solid #343850; -webkit-app-region: drag; flex-shrink: 0; font-size: 12px; }
+  #head b { font-size: 13px; letter-spacing: .02em; }
+  #head .sp { flex: 1; }
+  #head .no-drag, #head button, #head input { -webkit-app-region: no-drag; }
+  #head button { background: #343850; color: #e8e8f0; border: 0; border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer; }
+  #head button:hover { background: #46496a; } #head button.on { background: #5b6cff; }
+  #head input[type=range] { width: 86px; accent-color: #8c97ff; vertical-align: middle; }
+  #head .lbl { color: #9aa0c0; font-size: 11px; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9aa0c0; font-size: 13px; pointer-events: none; }
+  #menu { position: absolute; z-index: 5; background: #252839; border: 1px solid #46496a; border-radius: 10px; padding: 6px; display: none; box-shadow: 0 6px 20px rgba(0,0,0,.45); }
+  #menu .t { font-size: 11px; color: #9aa0c0; padding: 0 4px 4px; }
+  #menu .row { display: flex; gap: 2px; flex-wrap: wrap; max-width: 220px; }
+  #menu button { background: transparent; border: 0; font-size: 20px; cursor: pointer; padding: 3px 5px; border-radius: 6px; }
+  #menu button:hover { background: #343850; }
+  #toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #5b6cff; color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 12px; display: none; z-index: 6; white-space: nowrap; }
+  #cust { position: absolute; inset: 0; background: rgba(15,16,25,.82); display: none; z-index: 8; overflow-y: auto; }
+  #cust .box { max-width: 560px; margin: 14px auto; background: #252839; border: 1px solid #46496a; border-radius: 12px; padding: 14px 16px; }
+  #cust h3 { margin: 0 0 10px; font-size: 14px; }
+  #cust .top { display: flex; gap: 14px; align-items: flex-start; }
+  #cust canvas#pv { position: static; width: 112px; height: 128px; background: #31364d; border-radius: 10px; flex-shrink: 0; }
+  #cust .ctl { flex: 1; min-width: 0; }
+  #cust .r { margin: 0 0 8px; font-size: 11px; color: #9aa0c0; } #cust .r > div { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  #cust .sw { width: 22px; height: 22px; border-radius: 5px; border: 2px solid transparent; cursor: pointer; }
+  #cust .sw.on { border-color: #fff; }
+  #cust .chip { background: #343850; color: #e8e8f0; border: 1px solid transparent; border-radius: 6px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
+  #cust .chip.on { border-color: #8c97ff; background: #3d4270; }
+  #cust .foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; align-items: center; }
+  #cust .foot label { margin-right: auto; font-size: 12px; color: #c8cce4; cursor: pointer; }
+  #cust .foot button { border: 0; border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer; background: #343850; color: #e8e8f0; }
+  #cust .foot button.pri { background: #5b6cff; color: #fff; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="head">
+    <b>🏢 도트 사무실</b><span id="cnt" class="lbl"></span>
+    <span class="sp"></span>
+    <span class="lbl no-drag">투명도</span><input id="op" type="range" min="30" max="100" value="100" title="창 투명도">
+    <button id="btn-edit" title="내 캐릭터·책상 꾸미기">✎ 꾸미기</button>
+    <button id="btn-top" title="다른 창 위에 항상 표시">📌</button>
+    <button id="btn-x" title="닫기">✕</button>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas><div id="msg">불러오는 중…</div>
+    <div id="menu"></div><div id="toast"></div>
+    <div id="cust"><div class="box"></div></div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ===== 통신: 앱(Electron) 이면 IPC, 웹 화면에 끼워진 경우엔 postMessage ===== */
+const IS_APP = !!(window.api && window.api.onOfficeState);
+const bridge = IS_APP ? {
+  onState: (cb) => window.api.onOfficeState(cb),
+  send: (a) => window.api.officeAction(a),
+} : {
+  onState: (cb) => window.addEventListener('message', (e) => { if (e.data && e.data.officeState) cb(e.data.officeState); }),
+  send: (a) => { try { parent.postMessage({ officeAction: a }, '*'); } catch (e) {} },
+};
+
+/* ===== 팔레트·부품 ===== */
+const SKIN = ['#f6d2b0', '#e8b98a', '#c98f62', '#8d5a3b', '#ffe0c8'];
+const HAIRC = ['#2b2118', '#5a3a22', '#a0522d', '#d9a441', '#c0392b', '#6c7a89', '#e8e8e8', '#2e4a8f'];
+const SHIRT = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#1abc9c', '#ecf0f1', '#34495e', '#e67e22', '#fd79a8'];
+const HAIR_N = ['짧은', '긴', '똥머리', '뾰족', '대머리', '곱슬'];
+const ACC_N = ['없음', '안경', '헤드폰', '모자', '선글라스'];
+const ITEMS = [['plant', '🌱 화분'], ['coffee', '☕ 커피'], ['cat', '🐱 고양이'], ['books', '📚 책'], ['donut', '🍩 도넛'], ['lamp', '💡 스탠드'], ['trophy', '🏆 트로피'], ['cactus', '🌵 선인장'], ['photo', '🖼 액자'], ['headset', '🎧 헤드셋']];
+const EMOTES = ['👋', '☕', '💪', '🙏', '❤️', '🍻', '🎉', '😴', '🤔', '👍'];
+const MAX_ITEMS = 4;
+
+function H(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15; return h >>> 0; }
+function defaultCfg(id) { const h = H('av' + id); return { av: { skin: h % 5, hair: (h >>> 3) % 6, hc: (h >>> 6) % 8, shirt: (h >>> 9) % 10, acc: ((h >>> 12) % 5 === 0) ? 1 : 0 }, desk: [['plant', 'coffee', 'books', 'donut', 'cat', 'lamp'][(h >>> 4) % 6]] }; }
+
+/* ===== 상태 ===== */
+let S = null;            // 앱이 보내주는 상태 {me, members, online, cfg, live, offset}
+let cfgOverride = {};    // 방금 내가 바꾼 설정을 서버 반영 전에도 바로 보여주기
+let layout = null;
+let hits = [];           // 클릭 판정 {kind:'char'|'desk', id, x,y,w,h} (화면 좌표)
+let bubbles = {};        // id → {e,to,at}
+let seenEmote = {};      // id → at
+let firstState = true;
+const $ = (s) => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const nowMs = () => Date.now() + (S ? (S.offset || 0) : 0);
+const cfgOf = (id) => { const c = cfgOverride[id] || (S && S.cfg && S.cfg[id]) || {}; const d = defaultCfg(id); return { av: Object.assign({}, d.av, c.av || {}), desk: Array.isArray(c.desk) ? c.desk : d.desk, hideProj: !!c.hideProj }; };
+const nameOf = (id) => { const m = S && S.members.find(x => x.id === id); return m ? m.name : ''; };
+
+/* ===== 방 배치 (논리 픽셀) ===== */
+const COLS = 4, CW = 112, CH = 92, MX = 20, Y0 = 118;
+function buildLayout() {
+  const n = Math.max(1, S.members.length), rows = Math.ceil(n / COLS);
+  const W = MX * 2 + COLS * CW, Hh = Y0 + rows * CH + 10;
+  const desks = S.members.map((m, i) => {
+    const col = i % COLS, row = Math.floor(i / COLS), x0 = MX + col * CW, y0 = Y0 + row * CH;
+    return { id: m.id, x0, y0, dx: x0 + 16, dy: y0 + 10, seat: { x: x0 + 56, y: y0 + 58 }, aisle: y0 + CH - 8 };
+  });
+  const topAisle = Y0 - 12;
+  const spots = [   // 돌아다니다 들르는 곳 {x,y, mode:'stand'|'sit'}
+    { x: 46, y: 84, mode: 'stand', n: '정수기' }, { x: 100, y: 84, mode: 'stand', n: '커피' },
+    { x: W - 96, y: 92, mode: 'sit', n: '소파' }, { x: W - 70, y: 92, mode: 'sit', n: '소파' },
+    { x: Math.round(W / 2) - 10, y: 84, mode: 'stand', n: '복사기' }, { x: Math.round(W / 2) + 56, y: 86, mode: 'stand', n: '창가' },
+  ];
+  return { W, H: Hh, rows, desks, spots, topAisle };
+}
+
+/* ===== 돌아다니기: 서버 시간으로 계산해서 모든 PC에서 똑같이 보임 (따로 동기화 안 함) ===== */
+const EPOCH = 14000;
+function endOf(id, e, L) {   // e번째 구간이 끝났을 때 있는 자리
+  const d = L.desks.find(x => x.id === id); if (!d) return null;
+  const h = H(id + ':' + e);
+  if (h % 100 < 55) return { x: d.seat.x, y: d.seat.y, mode: 'sit', desk: d, home: true };
+  const r = (h >>> 8) % (L.spots.length + 2);
+  if (r < L.spots.length) { const s = L.spots[r]; return { x: s.x + ((h >>> 4) % 9) - 4, y: s.y, mode: s.mode, desk: null }; }
+  const others = L.desks.filter(x => x.id !== id); if (!others.length) return { x: d.seat.x, y: d.seat.y, mode: 'sit', desk: d, home: true };
+  const o = others[(h >>> 12) % others.length];
+  return { x: o.seat.x + 24, y: o.seat.y + 4, mode: 'stand', desk: null };
+}
+function aisleOf(p, L) { if (p.desk) return p.desk.aisle; if (p.y < Y0 - 6) return L.topAisle; const row = Math.max(0, Math.min(L.rows - 1, Math.floor((p.y - Y0) / CH))); return Y0 + row * CH + CH - 8; }
+function pathPts(a, b, L) {
+  if (a.x === b.x && a.y === b.y) return [a];
+  const pts = [{ x: a.x, y: a.y }], A1 = aisleOf(a, L), A2 = aisleOf(b, L);
+  const common = (p) => p.y < Y0 - 6;
+  if (common(a) && common(b)) { pts.push({ x: b.x, y: b.y }); return pts; }
+  const LX = 8;
+  pts.push({ x: a.x, y: A1 });
+  if (A1 !== A2) { pts.push({ x: LX, y: A1 }); pts.push({ x: LX, y: A2 }); }
+  pts.push({ x: b.x, y: A2 }); pts.push({ x: b.x, y: b.y });
+  return pts;
+}
+function posAt(id, t, L) {
+  const e = Math.floor(t / EPOCH), p = (t - e * EPOCH) / EPOCH;
+  const from = endOf(id, e - 1, L), to = endOf(id, e, L); if (!to || !from) return null;
+  const pts = pathPts(from, to, L); let len = 0; const seg = [];
+  for (let i = 1; i < pts.length; i++) { const l = Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y); seg.push(l); len += l; }
+  const walkF = len ? Math.min(0.6, len / (EPOCH / 1000 * 38)) : 0;   // 초당 약 38px
+  if (!len || p >= walkF) return { x: to.x, y: to.y, sit: to.mode === 'sit', walking: false, desk: to.desk, dir: 0 };
+  let d = (p / walkF) * len, i = 0; while (i < seg.length && d > seg[i]) { d -= seg[i]; i++; }
+  const A = pts[i], B = pts[i + 1] || pts[i], k = seg[i] ? d / seg[i] : 0;
+  return { x: A.x + (B.x - A.x) * k, y: A.y + (B.y - A.y) * k, sit: false, walking: true, desk: null, dir: Math.sign(B.x - A.x) };
+}
+
+/* ===== 그리기 ===== */
+function R(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); }
+function drawHair(c, st, x, y, col) {   // (x,y)=머리 왼쪽 위
+  if (st === 0) { R(c, x, y - 1, 8, 3, col); R(c, x - 1, y + 2, 1, 2, col); R(c, x + 8, y + 2, 1, 2, col); }
+  else if (st === 1) { R(c, x, y - 1, 8, 3, col); R(c, x - 1, y, 1, 11, col); R(c, x + 8, y, 1, 11, col); }
+  else if (st === 2) { R(c, x, y - 1, 8, 3, col); R(c, x + 2, y - 4, 4, 3, col); }
+  else if (st === 3) { R(c, x, y - 1, 8, 3, col); R(c, x + 1, y - 3, 2, 2, col); R(c, x + 3, y - 4, 2, 3, col); R(c, x + 5, y - 3, 2, 2, col); }
+  else if (st === 4) { R(c, x + 1, y - 1, 6, 1, col); }
+  else { R(c, x - 1, y - 2, 10, 4, col); R(c, x - 1, y + 2, 1, 3, col); R(c, x + 8, y + 2, 1, 3, col); }
+}
+function drawChar(c, av, sit, walking, frame, x, y) {   // (x,y)=발 가운데
+  const skin = SKIN[av.skin % 5], hair = HAIRC[av.hc % 8], shirt = SHIRT[av.shirt % 10];
+  const by = sit ? y - 12 : y - 14;            // 몸통 윗선
+  const hy = by - 8;                           // 머리 윗선
+  if (sit) { R(c, x - 7, y - 20, 14, 14, '#3a3f58'); R(c, x - 6, y - 7, 12, 3, '#2c3046'); }   // 의자 등받이/좌석
+  if (!sit) { const o = walking ? (frame % 2 ? 1 : -1) : 0; R(c, x - 4, y - 6 + (o > 0 ? 0 : 1), 3, 6 - (o > 0 ? 0 : 1), '#2f3b57'); R(c, x + 1, y - 6 + (o > 0 ? 1 : 0), 3, 6 - (o > 0 ? 1 : 0), '#2f3b57'); }
+  else { R(c, x - 4, y - 6, 8, 3, '#2f3b57'); }
+  if (av.hair === 1) drawHair(c, av.hair, x - 4, hy, hair);   // 긴 머리는 몸 뒤쪽
+  R(c, x - 4, by, 8, 8, shirt); R(c, x - 6, by, 2, 6, shirt); R(c, x + 4, by, 2, 6, shirt);
+  R(c, x - 6, by + 6, 2, 2, skin); R(c, x + 4, by + 6, 2, 2, skin);
+  R(c, x - 4, hy, 8, 8, skin);
+  if (av.hair !== 1) drawHair(c, av.hair, x - 4, hy, hair); else { R(c, x - 4, hy - 1, 8, 3, hair); }
+  R(c, x - 2, hy + 4, 1, 2, '#222'); R(c, x + 1, hy + 4, 1, 2, '#222');
+  const a = av.acc | 0;
+  if (a === 1) { R(c, x - 3, hy + 3, 3, 3, '#1b1d2a'); R(c, x, hy + 3, 3, 3, '#1b1d2a'); R(c, x - 2, hy + 4, 1, 1, '#bfe3ff'); R(c, x + 1, hy + 4, 1, 1, '#bfe3ff'); }
+  if (a === 2) { R(c, x - 5, hy - 1, 10, 1, '#444'); R(c, x - 5, hy + 2, 2, 4, '#555'); R(c, x + 3, hy + 2, 2, 4, '#555'); }
+  if (a === 3) { R(c, x - 5, hy - 2, 10, 3, shirt === '#34495e' ? '#c0392b' : '#34495e'); R(c, x - 5, hy + 1, 10, 1, '#222'); }
+  if (a === 4) { R(c, x - 4, hy + 3, 8, 3, '#111'); }
+}
+function drawItem(c, id, x, y) {
+  if (id === 'plant') { R(c, x + 2, y + 5, 4, 3, '#b5651d'); R(c, x + 1, y + 1, 6, 4, '#2ecc71'); R(c, x + 3, y, 2, 2, '#27ae60'); }
+  else if (id === 'coffee') { R(c, x + 2, y + 3, 4, 5, '#fff'); R(c, x + 6, y + 4, 1, 2, '#ddd'); R(c, x + 3, y, 1, 2, '#ccd'); R(c, x + 3, y + 3, 2, 1, '#6b3f1d'); }
+  else if (id === 'cat') { R(c, x, y + 3, 8, 5, '#f39c12'); R(c, x, y + 1, 2, 2, '#f39c12'); R(c, x + 6, y + 1, 2, 2, '#f39c12'); R(c, x + 2, y + 4, 1, 1, '#222'); R(c, x + 5, y + 4, 1, 1, '#222'); }
+  else if (id === 'books') { R(c, x, y + 6, 8, 2, '#27ae60'); R(c, x + 1, y + 4, 6, 2, '#2980b9'); R(c, x, y + 2, 7, 2, '#c0392b'); }
+  else if (id === 'donut') { R(c, x + 1, y + 2, 6, 5, '#e1a95f'); R(c, x + 1, y + 2, 6, 2, '#ff7ab8'); R(c, x + 3, y + 4, 2, 1, '#252839'); }
+  else if (id === 'lamp') { R(c, x + 2, y + 6, 4, 2, '#8a8fa8'); R(c, x + 3, y + 2, 1, 4, '#8a8fa8'); R(c, x + 1, y, 5, 2, '#f1c40f'); }
+  else if (id === 'trophy') { R(c, x + 1, y, 6, 3, '#f1c40f'); R(c, x + 3, y + 3, 2, 3, '#e0a800'); R(c, x + 2, y + 6, 4, 2, '#8a6d00'); }
+  else if (id === 'cactus') { R(c, x + 3, y + 1, 2, 6, '#2d9d5a'); R(c, x + 1, y + 3, 2, 2, '#2d9d5a'); R(c, x + 5, y + 2, 2, 2, '#2d9d5a'); R(c, x + 2, y + 6, 4, 2, '#b5651d'); }
+  else if (id === 'photo') { R(c, x + 1, y + 1, 6, 6, '#8a5a2b'); R(c, x + 2, y + 2, 4, 4, '#6ec1ff'); R(c, x + 2, y + 4, 4, 2, '#58c27d'); }
+  else if (id === 'headset') { R(c, x + 1, y + 1, 6, 1, '#555'); R(c, x + 1, y + 2, 2, 4, '#777'); R(c, x + 5, y + 2, 2, 4, '#777'); }
+}
+function drawRoom(c, L, t) {
+  R(c, 0, 0, L.W, L.H, '#2a2e44');
+  R(c, 0, 0, L.W, 44, '#3a4060'); R(c, 0, 40, L.W, 4, '#2f3450');                      // 벽
+  for (let x = 0; x < L.W; x += 24) for (let y = 44; y < L.H; y += 24) if (((x + y) / 24) % 2 === 0) R(c, x, y, 24, 24, '#2d3149');   // 바닥 타일
+  R(c, 0, Y0 - 24, L.W, 2, '#383d5c');
+  for (let i = 0; i < 3; i++) { const wx = 150 + i * 70; R(c, wx, 8, 48, 26, '#6ea8ff'); R(c, wx, 8, 48, 2, '#cfe2ff'); R(c, wx + 23, 8, 2, 26, '#cfe2ff'); }   // 창문
+  R(c, 20, 10, 36, 24, '#c8a26a'); R(c, 23, 13, 12, 8, '#fff'); R(c, 37, 13, 16, 5, '#ffd36b'); R(c, 23, 23, 30, 8, '#eee');  // 게시판
+  // 정수기 / 커피머신 / 복사기 / 소파 / 화분
+  R(c, 38, 56, 16, 26, '#9fd3ff'); R(c, 38, 56, 16, 5, '#6ea8ff'); R(c, 42, 70, 8, 3, '#fff');
+  R(c, 92, 62, 18, 20, '#5b3a29'); R(c, 96, 66, 10, 6, '#222'); R(c, 98, 76, 6, 4, '#fff');
+  const mid = Math.round(L.W / 2);
+  R(c, mid - 20, 66, 28, 16, '#cfd3e6'); R(c, mid - 16, 62, 20, 4, '#9aa0c0');
+  R(c, L.W - 112, 78, 56, 20, '#c0504d'); R(c, L.W - 112, 70, 56, 10, '#a3403d'); R(c, L.W - 116, 72, 6, 26, '#8d3532'); R(c, L.W - 60, 72, 6, 26, '#8d3532');
+  R(c, L.W - 30, 62, 14, 20, '#2ecc71'); R(c, L.W - 26, 80, 6, 8, '#b5651d');
+}
+function drawDesk(c, L, d, m, online, t, cfg) {
+  R(c, d.dx, d.dy, 80, 20, online ? '#a8794a' : '#6f5238'); R(c, d.dx, d.dy + 18, 80, 3, '#7a5430');
+  R(c, d.dx + 28, d.dy - 10, 24, 16, '#15161f'); R(c, d.dx + 30, d.dy - 8, 20, 12, online ? ((Math.floor(t / 700) % 2) ? '#4aa3ff' : '#3b8fe8') : '#262838');
+  if (online) { R(c, d.dx + 32, d.dy - 5, 10, 1, '#cfe6ff'); R(c, d.dx + 32, d.dy - 2, 14, 1, '#cfe6ff'); }
+  R(c, d.dx + 38, d.dy + 6, 8, 2, '#8a8fa8'); R(c, d.dx + 30, d.dy + 10, 22, 5, '#bfc4d8');
+  const slots = [d.dx + 3, d.dx + 13, d.dx + 60, d.dx + 69];
+  (cfg.desk || []).slice(0, MAX_ITEMS).forEach((it, i) => drawItem(c, it, slots[i], d.dy + 8 - (i < 2 ? 0 : 0) - 8 + 4));
+  if (!online) R(c, d.seat.x - 7, d.seat.y - 20, 14, 14, '#3a3f58');   // 빈 의자
+}
+function frame() {
+  requestAnimationFrame(frame);
+  if (!S || !layout) return;
+  const L = layout, t = nowMs();
+  const sw = $('#stage').clientWidth, sh = $('#stage').clientHeight, dpr = window.devicePixelRatio || 1;
+  const sc = Math.max(0.5, Math.min(sw / L.W, sh / L.H));
+  const cw = Math.round(L.W * sc), ch = Math.round(L.H * sc);
+  if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); cv.style.width = cw + 'px'; cv.style.height = ch + 'px'; }
+  cv.style.left = Math.round((sw - cw) / 2) + 'px'; cv.style.top = Math.round((sh - ch) / 2) + 'px';
+  const k = sc * dpr;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  drawRoom(ctx, L, t);
+  const online = new Set(S.online || []);
+  const labels = [], newHits = [];
+  const offX = Math.round((sw - cw) / 2), offY = Math.round((sh - ch) / 2);
+  const toScr = (x, y) => [offX + x * sc, offY + y * sc];   // 클릭 판정용(스테이지 좌표)
+  const toCv = (x, y) => [x * sc, y * sc];                   // 캔버스 안에 그릴 때
+  // 책상(뒷줄부터)
+  L.desks.forEach((d) => { const m = S.members.find(x => x.id === d.id); drawDesk(ctx, L, d, m, online.has(d.id), t, cfgOf(d.id)); });
+  // 사람 (y 순서로)
+  const people = [];
+  for (const d of L.desks) if (online.has(d.id)) { const p = posAt(d.id, t, L); if (p) people.push(Object.assign({ id: d.id }, p)); }
+  people.sort((a, b) => a.y - b.y);
+  for (const p of people) {
+    const av = cfgOf(p.id).av;
+    drawChar(ctx, av, p.sit, p.walking, Math.floor(t / 180), p.x, p.y);
+    const [sx, sy] = toScr(p.x, p.y);
+    newHits.push({ kind: 'char', id: p.id, x: sx - 8 * sc, y: sy - 26 * sc, w: 16 * sc, h: 28 * sc });
+    labels.push({ id: p.id, x: p.x * sc, y: p.y * sc - 29 * sc, sc, sit: p.sit });
+  }
+  // 책상 이름표/클릭 영역
+  for (const d of L.desks) {
+    const m = S.members.find(x => x.id === d.id); const [sx, sy] = toCv(d.x0 + 56, d.y0 + 66);
+    newHits.push({ kind: 'desk', id: d.id, x: toScr(d.dx, d.dy - 10)[0], y: toScr(d.dx, d.dy - 10)[1], w: 80 * sc, h: 34 * sc });
+    labels.push({ id: d.id, desk: true, x: sx, y: sy + 2 * sc, sc, online: online.has(d.id) });
+  }
+  hits = newHits;
+  // 글자(화면 해상도로)
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const fs = Math.max(9, Math.min(13, 9 + sc * 1.2));
+  for (const lb of labels) {
+    const m = S.members.find(x => x.id === lb.id); if (!m) continue;
+    const ox = Math.round((sw - cw) / 2), oy = Math.round((sh - ch) / 2);
+    const cx = lb.x - 0, cy = lb.y;
+    if (lb.desk) {
+      ctx.font = `600 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`;
+      ctx.fillStyle = lb.online ? '#e8e8f0' : '#7d829e';
+      const nm = m.name.length > 10 ? m.name.slice(0, 9) + '…' : m.name;
+      ctx.fillText((lb.online ? '● ' : '○ ') + nm, cx, cy + 4);
+      const lv = S.live && S.live[lb.id]; const c2 = cfgOf(lb.id);
+      if (lb.online && lv && lv.proj && !c2.hideProj) { ctx.font = `${fs - 2}px Pretendard, 'Malgun Gothic', sans-serif`; ctx.fillStyle = '#8fb3ff'; const pj = lv.proj.length > 13 ? lv.proj.slice(0, 12) + '…' : lv.proj; ctx.fillText('📁 ' + pj, cx, cy + 4 + fs + 2); }
+    }
+  }
+  // 말풍선 (이모티콘)
+  const sn = nowMs();
+  for (const id of Object.keys(bubbles)) {
+    const b = bubbles[id]; if (sn - b.at > 5000) { delete bubbles[id]; continue; }
+    const p = people.find(x => x.id === id); if (!p) continue;
+    const [sx, sy] = toCv(p.x, p.y - 30); const rise = Math.min(1, (sn - b.at) / 250) * 4;
+    const tn = b.to && b.to !== id ? ' → ' + nameOf(b.to).split(' ')[0] : '';
+    ctx.font = `${Math.round(fs + 6)}px "Segoe UI Emoji","Apple Color Emoji",sans-serif`;
+    const tw = ctx.measureText(b.e).width; ctx.font = `600 ${fs - 1}px Pretendard,'Malgun Gothic',sans-serif`; const nw = tn ? ctx.measureText(tn).width : 0;
+    const w = tw + nw + 14, h = fs + 14, bx = sx - w / 2, by = sy - h - rise - 6;
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, w, h, 8) : ctx.rect(bx, by, w, h); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(sx - 4, by + h); ctx.lineTo(sx + 4, by + h); ctx.lineTo(sx, by + h + 5); ctx.fill();
+    ctx.textAlign = 'left'; ctx.font = `${Math.round(fs + 6)}px "Segoe UI Emoji","Apple Color Emoji",sans-serif`; ctx.fillStyle = '#000'; ctx.fillText(b.e, bx + 7, by + h / 2 + 1);
+    if (tn) { ctx.font = `600 ${fs - 1}px Pretendard,'Malgun Gothic',sans-serif`; ctx.fillStyle = '#5b6cff'; ctx.fillText(tn, bx + 7 + tw, by + h / 2 + 1); }
+    ctx.textAlign = 'center';
+  }
+}
+
+/* ===== 상태 받기 ===== */
+function applyState(s) {
+  const first = firstState; firstState = false;
+  S = s; layout = buildLayout();
+  $('#msg').style.display = 'none';
+  const n = (S.online || []).filter(id => S.members.some(m => m.id === id)).length;
+  $('#cnt').textContent = n + '명 접속 중';
+  $('#btn-edit').style.display = S.me ? '' : 'none';
+  const sn = nowMs();
+  for (const id of Object.keys(S.live || {})) {
+    const em = S.live[id] && S.live[id].emo; if (!em || !em.at) continue;
+    if (seenEmote[id] === em.at) continue; seenEmote[id] = em.at;
+    if (sn - em.at > 6000) continue;
+    bubbles[id] = { e: em.e, to: em.to, at: em.at };
+    if (!first && S.me && em.to === S.me.id && id !== S.me.id) toast(`${nameOf(id)}님이 ${em.e} 보냈어요`);
+  }
+  for (const id of Object.keys(cfgOverride)) if (S.cfg && S.cfg[id] && JSON.stringify(S.cfg[id].av) === JSON.stringify(cfgOverride[id].av)) delete cfgOverride[id];
+}
+bridge.onState(applyState);
+
+/* ===== 클릭: 캐릭터 → 이모티콘, 내 책상 → 꾸미기 ===== */
+let toastT = null;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 3500); }
+function hideMenu() { $('#menu').style.display = 'none'; }
+function showMenu(x, y, target) {
+  const m = $('#menu'); const isMe = S.me && target === S.me.id;
+  m.innerHTML = `<div class="t">${isMe ? '나에게' : esc(nameOf(target)) + '님에게'} 이모티콘</div><div class="row">${EMOTES.map(e => `<button data-e="${e}">${e}</button>`).join('')}</div>`;
+  m.style.display = 'block';
+  const st = $('#stage'), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(4, Math.min(st.clientWidth - w - 4, x - w / 2)) + 'px'; m.style.top = Math.max(4, Math.min(st.clientHeight - h - 4, y + 10)) + 'px';
+  m.onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; const e = b.dataset.e; hideMenu(); sendEmote(target, e); };
+}
+function sendEmote(to, e) {
+  if (!S || !S.me) return;
+  const at = nowMs(); bubbles[S.me.id] = { e, to, at }; seenEmote[S.me.id] = at;
+  bridge.send({ type: 'emote', to, e, at });
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+cv.addEventListener('click', (ev) => {
+  if (!S) return;
+  const r = $('#stage').getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
+  const hit = hits.filter(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+  const ch = hit.find(h => h.kind === 'char'), dk = hit.find(h => h.kind === 'desk');
+  if (ch && S.me) { showMenu(x, y, ch.id); return; }
+  if (dk && S.me && dk.id === S.me.id) { openCust(); return; }
+  hideMenu();
+});
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('#menu')) hideMenu(); });
+
+/* ===== 꾸미기 창 ===== */
+let draft = null;
+function openCust() {
+  if (!S || !S.me) return;
+  const c = cfgOf(S.me.id); draft = { av: Object.assign({}, c.av), desk: (c.desk || []).slice(), hideProj: !!c.hideProj };
+  drawCust(); $('#cust').style.display = 'block';
+}
+function drawCust() {
+  const sw = (arr, key) => arr.map((c, i) => `<span class="sw ${draft.av[key] === i ? 'on' : ''}" style="background:${c}" data-k="${key}" data-i="${i}"></span>`).join('');
+  $('#cust .box').innerHTML = `<h3>${esc(S.me.name)} — 내 캐릭터·책상 꾸미기</h3>
+  <div class="top"><canvas id="pv" width="56" height="64"></canvas><div class="ctl">
+    <div class="r">피부<div>${sw(SKIN, 'skin')}</div></div>
+    <div class="r">머리 모양<div>${HAIR_N.map((n, i) => `<span class="chip ${draft.av.hair === i ? 'on' : ''}" data-k="hair" data-i="${i}">${n}</span>`).join('')}</div></div>
+    <div class="r">머리 색<div>${sw(HAIRC, 'hc')}</div></div>
+    <div class="r">옷 색<div>${sw(SHIRT, 'shirt')}</div></div>
+    <div class="r">액세서리<div>${ACC_N.map((n, i) => `<span class="chip ${(draft.av.acc | 0) === i ? 'on' : ''}" data-k="acc" data-i="${i}">${n}</span>`).join('')}</div></div>
+  </div></div>
+  <div class="r" style="margin-top:6px">책상 소품 (최대 ${MAX_ITEMS}개)<div>${ITEMS.map(([id, n]) => `<span class="chip ${draft.desk.includes(id) ? 'on' : ''}" data-item="${id}">${n}</span>`).join('')}</div></div>
+  <div class="foot"><label><input type="checkbox" id="c-hide" ${draft.hideProj ? 'checked' : ''}> 지금 보는 프로젝트 이름 숨기기</label><button id="c-cancel">취소</button><button class="pri" id="c-save">저장</button></div>`;
+  const pv = $('#pv').getContext('2d'); pv.imageSmoothingEnabled = false; pv.clearRect(0, 0, 56, 64); drawChar(pv, draft.av, false, false, 0, 28, 58);
+  const box = $('#cust .box');
+  box.onclick = (e) => {
+    const s = e.target.closest('[data-k]'), it = e.target.closest('[data-item]');
+    if (s) { draft.av[s.dataset.k] = +s.dataset.i; drawCust(); }
+    else if (it) { const id = it.dataset.item, i = draft.desk.indexOf(id); if (i >= 0) draft.desk.splice(i, 1); else if (draft.desk.length < MAX_ITEMS) draft.desk.push(id); else toast('소품은 최대 ' + MAX_ITEMS + '개까지예요'); drawCust(); }
+    else if (e.target.id === 'c-cancel') $('#cust').style.display = 'none';
+    else if (e.target.id === 'c-save') {
+      draft.hideProj = $('#c-hide').checked;
+      const cfg = { av: draft.av, desk: draft.desk, hideProj: draft.hideProj };
+      cfgOverride[S.me.id] = cfg; bridge.send({ type: 'cfg', cfg }); $('#cust').style.display = 'none';
+    }
+  };
+}
+
+/* ===== 머리줄: 투명도·항상 위·닫기 ===== */
+const op = $('#op');
+let opPref = 1;
+try { opPref = parseFloat(localStorage.getItem('office-op')) || 1; } catch (e) {}
+function setOp(v) { v = Math.max(0.3, Math.min(1, v)); op.value = Math.round(v * 100); try { localStorage.setItem('office-op', v); } catch (e) {} if (IS_APP && window.api.officeSetOpacity) window.api.officeSetOpacity(v); else document.body.style.opacity = v; }
+op.oninput = () => setOp(op.value / 100);
+$('#btn-x').onclick = () => { if (IS_APP && window.api.officeClose) window.api.officeClose(); else bridge.send({ type: 'close' }); };
+let onTop = true;
+$('#btn-top').onclick = async () => { onTop = !onTop; $('#btn-top').classList.toggle('on', onTop); if (IS_APP && window.api.officeSetOnTop) window.api.officeSetOnTop(onTop); };
+(async () => {
+  if (IS_APP && window.api.officeGetPrefs) { try { const p = await window.api.officeGetPrefs(); if (typeof p.opacity === 'number') opPref = p.opacity; onTop = p.onTop !== false; } catch (e) {} }
+  op.value = Math.round(opPref * 100); if (!IS_APP) document.body.style.opacity = opPref;
+  $('#btn-top').classList.toggle('on', onTop); if (!IS_APP) $('#btn-top').style.display = 'none';
+  bridge.send({ type: 'ready' });
+})();
+$('#btn-edit').onclick = openCust;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { hideMenu(); $('#cust').style.display = 'none'; } });
+requestAnimationFrame(frame);
+window.__office = { posAt, buildLayout: () => layout, get S() { return S; }, bubbles: () => bubbles, drawChar };
+</script>
+</body>
+</html>

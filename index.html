@@ -1170,6 +1170,7 @@ if (!window.api) {
     openFolderPath: async () => 'PC 앱에서만 열 수 있어요.', toggleSticky: async () => false,
     isStickyOpen: async () => false, toggleStickyCollapse: async () => false
   };
+  delete window.api.officeToggle; // 웹에서는 창 대신 떠 있는 패널로 열림 (아래 도트 사무실 코드)
   // 웹은 notify 없음 → 브라우저 Notification 사용
   delete window.api.notify;
   document.documentElement.classList.add('web');
@@ -1498,7 +1499,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.2.1';
+const APP_VERSION = '2.3.0';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -2340,7 +2341,7 @@ function renderDashboard() {
 
   $('#main-inner').innerHTML = `
     <div class="dash2">
-      <div class="d2-head"><div><div class="d2-date">${dateLabel}</div><div class="d2-hello">${me ? esc(me) + '님, 안녕하세요' : '안녕하세요'}</div></div></div>
+      <div class="d2-head"><div><div class="d2-date">${dateLabel}</div><div class="d2-hello">${me ? esc(me) + '님, 안녕하세요' : '안녕하세요'}</div></div>${window.officeCardHTML ? window.officeCardHTML() : ''}</div>
       <div class="d2-kpis">
         <div class="d2-kpi ${dashKpi === 'today' ? 'dark' : ''}" data-kpi="today"><div class="n">${nToday}</div><div class="l">내 오늘 일정</div></div>
         <div class="d2-kpi ${dashKpi === 'late' ? 'dark' : (nLate ? 'red' : '')}" data-kpi="late"><div class="n">${nLate}</div><div class="l">내 지연 일정</div></div>
@@ -2370,6 +2371,7 @@ function renderDashboard() {
     el.onclick = () => { sel = el.dataset.pid; view = 'project'; tab = 'schedule'; render(); };
   });
   document.querySelectorAll('.dash-more').forEach(el => { el.onclick = () => openDashMore(el.dataset.kind); });
+  if (window.officeBindCard) window.officeBindCard();
   document.querySelectorAll('.d2-kpi').forEach(el => { el.onclick = () => { dashKpi = dashKpi === el.dataset.kpi ? null : el.dataset.kpi; render(); }; });
   document.querySelectorAll('.d2-chip').forEach(el => { el.onclick = () => { statusFilter = el.dataset.status || null; render(); }; });
   document.querySelectorAll('#seg-sched button').forEach(el => { el.onclick = () => { dashSchedScope = el.dataset.v; dashKpi = null; render(); }; });
@@ -4431,6 +4433,12 @@ function setupPresence(db, F, win) {
     const { onDisconnect, set, remove, push, serverTimestamp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-database.js`);
     window.cloud = { update: (u) => update(root, u) };
     window.cloud.setUser = setupPresence(db, { ref, onValue, onDisconnect, set, remove, push, serverTimestamp }, window).setUser;
+    // 도트 사무실: office/<멤버id> = {proj, emo} (연결이 끊기면 서버가 자동 삭제). 설정(캐릭터·책상)은 projectlog/officeCfg 에 저장
+    let officeDisc = {};
+    window.cloud.setOffice = async (id, patch) => { try { const r = ref(db, 'office/' + id); if (!officeDisc[id]) { officeDisc[id] = 1; await onDisconnect(r).remove(); } await update(r, patch); } catch (e) { officeDisc[id] = 0; } };
+    onValue(ref(db, 'office'), (s) => window.onOffice && window.onOffice(s.val() || {}), () => {});
+    onValue(ref(db, '.info/serverTimeOffset'), (s) => window.onServerOffset && window.onServerOffset(s.val() || 0), () => {});
+    onValue(ref(db, '.info/connected'), (s) => { if (s.val()) { officeDisc = {}; window.onOfficeReconnect && window.onOfficeReconnect(); } });
     window.syncPresence && window.syncPresence();
     onValue(ref(db, '.info/connected'), (s) => window.cloudStatus(!!s.val()));
     let got = false;
@@ -5419,6 +5427,114 @@ function setupPresence(db, F, win) {
   panel.querySelector('#bot-send').onclick = () => send(input.value);
   input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) send(input.value); if (e.key === 'Escape') setPanel(false); };
   renderLog();
+})();
+</script>
+<style>
+  .d2-office { display: flex; align-items: center; gap: 10px; background: var(--soft); border-radius: 12px; padding: 9px 14px; cursor: pointer; user-select: none; transition: transform .08s; }
+  .d2-office:hover { transform: translateY(-1px); box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  .d2-office .oc-ico { font-size: 22px; line-height: 1; }
+  .d2-office .oc-t { font-size: 13px; font-weight: 700; }
+  .d2-office .oc-s { font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
+  .d2-office .oc-dots { display: flex; gap: 3px; flex-wrap: wrap; max-width: 90px; }
+  .d2-office .oc-dots i { width: 9px; height: 9px; border-radius: 2px; display: block; }
+  #office-float { position: fixed; right: 12px; bottom: 12px; z-index: 880; width: min(620px, 96vw); height: min(520px, 78vh); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,.35); display: none; background: #1b1d2a; }
+  #office-float.show { display: block; }
+  #office-float iframe { width: 100%; height: 100%; border: 0; display: block; }
+</style>
+<script>
+/* ---------------- 도트 사무실: 앱 쪽 허브 ----------------
+   office.html(독립 창 / 웹에서는 떠 있는 패널)에 상태를 보내고, 거기서 온 동작(이모티콘·꾸미기)을 서버에 반영함.
+   - 접속 중인 사람: 기존 접속 현황(presence) 그대로
+   - 캐릭터·책상 설정: projectlog/officeCfg/<멤버id> (서버) + localStorage (오프라인 백업)
+   - 이모티콘·지금 보는 프로젝트: office/<멤버id> (연결 끊기면 자동 삭제)
+   - 돌아다니는 위치는 서버 시간으로 계산해서 따로 동기화하지 않음 */
+(function () {
+  const LS = 'plog-office-cfg';
+  const SHIRT = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#1abc9c', '#ecf0f1', '#34495e', '#e67e22', '#fd79a8'];
+  let serverCfg = {}, live = {}, offset = 0, lastJson = '', lastProj = null, lastMe = null, timer = null, frame = null;
+  let mine = {}; try { mine = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) {}
+  const isWeb = document.documentElement.classList.contains('web');
+  const meMember = () => data.members.find(m => m.id === data.currentUserId) || null;
+  const users = () => orgSorted(data.members.filter(m => m.loginable !== false));
+  function stateObj() {
+    const me = meMember(), us = users(), cfg = Object.assign({}, serverCfg);
+    if (me && !cfg[me.id] && mine[me.id]) cfg[me.id] = mine[me.id];
+    const on = new Set([...presOnline]); if (me) on.add(me.id);   // 서버에 못 붙어도 나는 사무실에 있음
+    return { me: me ? { id: me.id, name: me.name } : null, members: us.map(m => ({ id: m.id, name: m.name, team: m.team || '', lead: !!m.lead })), online: us.filter(m => on.has(m.id)).map(m => m.id), cfg, live, offset };
+  }
+  function send(st) {
+    if (window.api && window.api.officePush) window.api.officePush(st);
+    if (frame && frame.contentWindow) { try { frame.contentWindow.postMessage({ officeState: st }, '*'); } catch (e) {} }
+  }
+  function push(force) { const st = stateObj(), j = JSON.stringify(st); if (!force && j === lastJson) return; lastJson = j; send(st); updateCard(); }
+  let soon = null; const pushSoon = () => { if (soon) return; soon = setTimeout(() => { soon = null; push(false); }, 150); };
+
+  window.onOffice = (v) => { live = v || {}; pushSoon(); };
+  window.onServerOffset = (o) => { offset = Number(o) || 0; pushSoon(); };
+  window.onOfficeReconnect = () => { lastProj = null; };
+  const prevCloud = window.onCloudData;
+  window.onCloudData = (v) => { try { serverCfg = (v && v.officeCfg) || {}; pushSoon(); } catch (e) {} return prevCloud(v); };
+  const prevPres = window.onPresence;
+  window.onPresence = (v) => { prevPres(v); pushSoon(); };
+
+  function saveCfg(cfg) {
+    const me = meMember(); if (!me || !cfg) return;
+    const c = { av: cfg.av || {}, desk: Array.isArray(cfg.desk) ? cfg.desk.slice(0, 4) : [], hideProj: !!cfg.hideProj };
+    mine[me.id] = c; try { localStorage.setItem(LS, JSON.stringify(mine)); } catch (e) {}
+    serverCfg[me.id] = c;
+    if (window.cloud && window.cloud.update) { try { Promise.resolve(window.cloud.update({ ['officeCfg/' + me.id]: c })).catch(() => {}); } catch (e) {} }
+    lastProj = null; push(true);
+  }
+  function handle(a) {
+    if (!a) return;
+    if (a.type === 'ready') push(true);
+    else if (a.type === 'cfg') saveCfg(a.cfg);
+    else if (a.type === 'emote') {
+      const me = meMember(); if (!me) return;
+      const emo = { to: String(a.to || ''), e: String(a.e || '').slice(0, 8), at: Number(a.at) || (Date.now() + offset) };
+      live[me.id] = Object.assign({}, live[me.id], { emo });
+      if (window.cloud && window.cloud.setOffice) window.cloud.setOffice(me.id, { emo });
+    } else if (a.type === 'close') closeFloat();
+  }
+  if (window.api && window.api.onOfficeAction) window.api.onOfficeAction(handle);
+  window.addEventListener('message', (e) => { if (frame && e.source === frame.contentWindow && e.data && e.data.officeAction) handle(e.data.officeAction); });
+  if (window.api && window.api.onOfficeClosed) window.api.onOfficeClosed(() => updateCard());
+
+  function trackProj() {
+    const me = meMember(); if (!me || !window.cloud || !window.cloud.setOffice) return;
+    const c = serverCfg[me.id] || mine[me.id] || {};
+    let proj = '';
+    if (!c.hideProj && view === 'project' && sel) { const p = data.projects.find(x => x.id === sel); proj = p ? p.name : ''; }
+    if (proj === lastProj && me.id === lastMe) return;
+    lastProj = proj; lastMe = me.id; window.cloud.setOffice(me.id, { proj });
+    live[me.id] = Object.assign({}, live[me.id], { proj }); pushSoon();
+  }
+  timer = setInterval(() => { try { trackProj(); push(false); } catch (e) {} }, 2500);
+
+  /* 웹: 창을 못 여니 화면에 떠 있는 패널로 */
+  function openFloat() {
+    if (!frame) {
+      const box = document.createElement('div'); box.id = 'office-float';
+      box.innerHTML = '<iframe src="office.html" title="도트 사무실"></iframe>';
+      document.body.appendChild(box); frame = box.firstChild; frame.box = box;
+    }
+    frame.box.classList.add('show');
+  }
+  function closeFloat() { if (frame && frame.box) frame.box.classList.remove('show'); updateCard(); }
+  window.officeToggle = async () => {
+    if (window.api && window.api.officeToggle) { await window.api.officeToggle(); updateCard(); return; }
+    if (frame && frame.box.classList.contains('show')) closeFloat(); else { openFloat(); updateCard(); }
+  };
+
+  /* 홈 화면 카드 */
+  function dotsHTML() {
+    const st = stateObj();
+    return st.online.slice(0, 12).map(id => { const c = st.cfg[id]; const i = c && c.av && c.av.shirt >= 0 ? c.av.shirt % 10 : [...id].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 10, 0); return `<i style="background:${SHIRT[i]}"></i>`; }).join('');
+  }
+  window.officeCardHTML = () => { const n = stateObj().online.length; return `<div class="d2-office" id="d2-office" title="도트 사무실 열기 / 닫기"><div class="oc-ico">🏢</div><div><div class="oc-t">도트 사무실</div><div class="oc-s" id="oc-s">${n}명 접속 중 · 열기</div></div><div class="oc-dots" id="oc-dots">${dotsHTML()}</div></div>`; };
+  function updateCard() { const s = document.getElementById('oc-s'); if (!s) return; s.textContent = stateObj().online.length + '명 접속 중 · 열기'; const d = document.getElementById('oc-dots'); if (d) d.innerHTML = dotsHTML(); }
+  window.officeBindCard = () => { const el = document.getElementById('d2-office'); if (el) el.onclick = () => window.officeToggle(); };
+  window.__officeHub = { stateObj, handle, push: () => push(true), get live() { return live; }, get serverCfg() { return serverCfg; } };
 })();
 </script>
 </body>

@@ -181,6 +181,58 @@ ipcMain.handle('excel:pick', async () => {
 });
 
 
+// ================= 도트 사무실 (독립 창) =================
+// 화면 그리기는 office.html 이 하고, 접속 현황·서버 동기화는 메인 창(index.html)이 맡음.
+// 두 창은 여기서 메시지만 전달함: 메인 → (office:push) → 사무실 창 / 사무실 창 → (office:action) → 메인
+const officeStateFile = () => path.join(app.getPath('userData'), 'office-win.json');
+let officeWindow = null;
+function readOfficePrefs() { try { return JSON.parse(fs.readFileSync(officeStateFile(), 'utf-8')) || {}; } catch (e) { return {}; } }
+function writeOfficePrefs(patch) {
+  try { fs.mkdirSync(path.dirname(officeStateFile()), { recursive: true }); fs.writeFileSync(officeStateFile(), JSON.stringify(Object.assign(readOfficePrefs(), patch)), 'utf-8'); } catch (e) { /* 저장 실패는 무시 */ }
+}
+function createOfficeWindow() {
+  const pr = readOfficePrefs();
+  const bounds = pr.bounds ? clampToVisibleArea(pr.bounds) : null;
+  const primary = screen.getPrimaryDisplay().workArea;
+  const win = new BrowserWindow({
+    width: bounds?.width || 720, height: bounds?.height || 560,
+    x: bounds?.x ?? (primary.x + primary.width - 740), y: bounds?.y ?? (primary.y + primary.height - 580),
+    minWidth: 460, minHeight: 360,
+    frame: false, alwaysOnTop: pr.onTop !== false, skipTaskbar: true, backgroundColor: '#1b1d2a',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
+  });
+  officeWindow = win;
+  if (typeof pr.opacity === 'number') win.setOpacity(Math.min(1, Math.max(0.3, pr.opacity)));
+  let t = null;
+  const saveBounds = () => { clearTimeout(t); t = setTimeout(() => { if (!win.isDestroyed()) writeOfficePrefs({ bounds: win.getBounds() }); }, 300); };
+  win.on('move', saveBounds); win.on('resize', saveBounds);
+  win.on('closed', () => {
+    officeWindow = null;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('office:closed');
+  });
+  win.loadFile(path.join(__dirname, 'office.html'));
+  return win;
+}
+ipcMain.handle('office:toggle', () => {
+  if (officeWindow && !officeWindow.isDestroyed()) { officeWindow.close(); return false; }
+  createOfficeWindow(); return true;
+});
+ipcMain.handle('office:isOpen', () => !!(officeWindow && !officeWindow.isDestroyed()));
+ipcMain.handle('office:close', () => { if (officeWindow && !officeWindow.isDestroyed()) officeWindow.close(); });
+ipcMain.handle('office:getPrefs', () => { const p = readOfficePrefs(); return { opacity: typeof p.opacity === 'number' ? p.opacity : 1, onTop: p.onTop !== false }; });
+ipcMain.handle('office:setOpacity', (_e, v) => {
+  v = Math.min(1, Math.max(0.3, Number(v) || 1));
+  if (officeWindow && !officeWindow.isDestroyed()) officeWindow.setOpacity(v);
+  writeOfficePrefs({ opacity: v }); return v;
+});
+ipcMain.handle('office:setOnTop', (_e, flag) => {
+  if (officeWindow && !officeWindow.isDestroyed()) officeWindow.setAlwaysOnTop(!!flag, 'floating');
+  writeOfficePrefs({ onTop: !!flag }); return !!flag;
+});
+ipcMain.on('office:push', (_e, st) => { if (officeWindow && !officeWindow.isDestroyed()) officeWindow.webContents.send('office:state', st); });
+ipcMain.on('office:action', (_e, a) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('office:action', a); });
+
+
 // ================= 자동 업데이트 (화면 + 기능 파일 전체) =================
 // 서버(GitHub Pages 등)의 update.json 버전이 더 높으면 index.html / sticky.html / main.js / preload.js 등을
 // 내려받아 userData/ui 에 저장하고, bootstrap.js 가 다음 실행부터 그걸 사용함.

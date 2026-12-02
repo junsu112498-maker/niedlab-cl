@@ -1,8 +1,9 @@
 {
-  "version": "2.2.1",
+  "version": "2.3.0",
   "files": [
     "index.html",
     "sticky.html",
+    "office.html",
     "main.js",
     "preload.js",
     "logo.png",

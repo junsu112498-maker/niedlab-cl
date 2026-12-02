@@ -23,5 +23,17 @@ contextBridge.exposeInMainWorld('api', {
   openFolderPath: (folderPath) => ipcRenderer.invoke('folder:open', folderPath),
   toggleSticky: () => ipcRenderer.invoke('sticky:toggle'),
   isStickyOpen: () => ipcRenderer.invoke('sticky:isOpen'),
-  toggleStickyCollapse: () => ipcRenderer.invoke('sticky:toggleCollapse')
+  toggleStickyCollapse: () => ipcRenderer.invoke('sticky:toggleCollapse'),
+  // 도트 사무실
+  officeToggle: () => ipcRenderer.invoke('office:toggle'),
+  officeIsOpen: () => ipcRenderer.invoke('office:isOpen'),
+  officeClose: () => ipcRenderer.invoke('office:close'),
+  officeGetPrefs: () => ipcRenderer.invoke('office:getPrefs'),
+  officeSetOpacity: (v) => ipcRenderer.invoke('office:setOpacity', v),
+  officeSetOnTop: (f) => ipcRenderer.invoke('office:setOnTop', f),
+  officePush: (st) => ipcRenderer.send('office:push', st),
+  onOfficeState: (cb) => ipcRenderer.on('office:state', (_e, st) => cb(st)),
+  officeAction: (a) => ipcRenderer.send('office:action', a),
+  onOfficeAction: (cb) => ipcRenderer.on('office:action', (_e, a) => cb(a)),
+  onOfficeClosed: (cb) => ipcRenderer.on('office:closed', () => cb())
 });
