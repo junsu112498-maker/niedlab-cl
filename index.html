@@ -1499,7 +1499,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.4.2';
+const APP_VERSION = '2.6.1';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
@@ -5451,8 +5451,11 @@ function setupPresence(db, F, win) {
 (function () {
   const LS = 'plog-office-cfg';
   const SHIRT = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#1abc9c', '#ecf0f1', '#34495e', '#e67e22', '#fd79a8'];
-  let serverCfg = {}, live = {}, offset = 0, lastJson = '', lastProj = null, lastMe = null, timer = null, frame = null;
+  let serverCfg = {}, serverMinis = null, live = {}, offset = 0, lastJson = '', lastProj = null, lastMe = null, timer = null, frame = null;
   let mine = {}; try { mine = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) {}
+  let localMinis = []; try { localMinis = JSON.parse(localStorage.getItem('plog-office-minis') || '[]') || []; } catch (e) {}
+  const cleanAv = (av) => { const o = {}; for (const k of ['skin', 'hair', 'hc', 'shirt', 'acc', 'pants']) o[k] = Math.max(0, Math.min(20, parseInt(av && av[k], 10) || 0)); return o; };
+  const minisList = () => { const src = serverMinis || {}; const arr = serverMinis ? Object.keys(src).map(id => Object.assign({ id }, src[id])) : localMinis; return arr.filter(m => m && /^mini_[a-z0-9]+$/.test(m.id)).sort((a, b) => (a.at || 0) - (b.at || 0)).slice(0, 30).map(m => ({ id: m.id, name: String(m.name || '').slice(0, 8), av: cleanAv(m.av), at: m.at || 0 })); };
   const isWeb = document.documentElement.classList.contains('web');
   const meMember = () => data.members.find(m => m.id === data.currentUserId) || null;
   const users = () => orgSorted(data.members.filter(m => m.loginable !== false));
@@ -5460,7 +5463,7 @@ function setupPresence(db, F, win) {
     const me = meMember(), us = users(), cfg = Object.assign({}, serverCfg);
     if (me && !cfg[me.id] && mine[me.id]) cfg[me.id] = mine[me.id];
     const on = new Set([...presOnline]); if (me) on.add(me.id);   // 서버에 못 붙어도 나는 사무실에 있음
-    return { me: me ? { id: me.id, name: me.name } : null, members: us.map(m => ({ id: m.id, name: m.name, team: m.team || '', lead: !!m.lead })), online: us.filter(m => on.has(m.id)).map(m => m.id), cfg, live, offset };
+    return { me: me ? { id: me.id, name: me.name } : null, members: us.map(m => ({ id: m.id, name: m.name, team: m.team || '', lead: !!m.lead })), online: us.filter(m => on.has(m.id)).map(m => m.id), cfg, live, offset, minis: minisList() };
   }
   function send(st) {
     if (window.api && window.api.officePush) window.api.officePush(st);
@@ -5473,7 +5476,7 @@ function setupPresence(db, F, win) {
   window.onServerOffset = (o) => { offset = Number(o) || 0; pushSoon(); };
   window.onOfficeReconnect = () => { lastProj = null; };
   const prevCloud = window.onCloudData;
-  window.onCloudData = (v) => { try { serverCfg = (v && v.officeCfg) || {}; pushSoon(); } catch (e) {} return prevCloud(v); };
+  window.onCloudData = (v) => { try { serverCfg = (v && v.officeCfg) || {}; serverMinis = (v && v.officeMinis) || (v ? {} : null); pushSoon(); } catch (e) {} return prevCloud(v); };
   const prevPres = window.onPresence;
   window.onPresence = (v) => { prevPres(v); pushSoon(); };
 
@@ -5494,6 +5497,12 @@ function setupPresence(db, F, win) {
       const emo = { to: String(a.to || ''), e: String(a.e || '').slice(0, 8), at: Number(a.at) || (Date.now() + offset) };
       live[me.id] = Object.assign({}, live[me.id], { emo });
       if (window.cloud && window.cloud.setOffice) window.cloud.setOffice(me.id, { emo });
+    } else if (a.type === 'minis') {   // 미니미 목록 저장 (모두에게 보임)
+      const list = (Array.isArray(a.list) ? a.list : []).filter(m => m && /^mini_[a-z0-9]+$/.test(m.id)).slice(0, 30).map(m => ({ id: m.id, name: String(m.name || '').slice(0, 8), av: cleanAv(m.av), at: Number(m.at) || Date.now() }));
+      localMinis = list; try { localStorage.setItem('plog-office-minis', JSON.stringify(list)); } catch (e) {}
+      const obj = {}; for (const m of list) obj[m.id] = { name: m.name, av: m.av, at: m.at };
+      if (window.cloud && window.cloud.update) { serverMinis = obj; try { Promise.resolve(window.cloud.update({ officeMinis: list.length ? obj : null })).catch(() => {}); } catch (e) {} }
+      push(true);
     } else if (a.type === 'close') closeFloat();
   }
   if (window.api && window.api.onOfficeAction) window.api.onOfficeAction(handle);
