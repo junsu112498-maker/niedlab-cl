@@ -40,7 +40,8 @@
   @media print {
     html[data-theme="dark"] { color-scheme: light;
       --bg:#FFFFFF; --bg-side:#FAFAFA; --ink:#111111; --ink-soft:#555555; --gray:#8A8A8A; --gray-light:#C8C8C8; --line:#E6E6E6; --line-strong:#111111; --hover:#F2F2F2;
-      --on-ink:#FFFFFF; --soft:#F5F6F8; --line2:#F1F1F1; --bg-other:#FBFBFB; --red:#E5484D; --blue:#3B82F6; --red-soft:#FDECEC; --ev-bg:#F1F1F1; --done-bg:#F4F4F4; }
+      --on-ink:#FFFFFF; --soft:#F5F6F8; --line2:#F1F1F1; --bg-other:#FBFBFB; --red:#E5484D; --blue:#3B82F6; --red-soft:#FDECEC; --ev-bg:#F1F1F1; --done-bg:#F4F4F4;
+      --done:#B5B5B5; --sel:#ECECEC; --chip:#EEF0F5; --chip-ink:#444; --cell-hover:#FAFAFC; --cell-today:#F3F6FF; --done-bd:#D5D5D5; --btn-hover:#333; --shadow:rgba(0,0,0,.14); }
     html[data-theme="dark"] #topbar .logo img { filter: none; mix-blend-mode: normal; }
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -999,6 +1000,13 @@
     #main { width: 100% !important; }
     .main-inner { padding: 10px 16px !important; }
     .cal-head { justify-content: center !important; }
+    /* 내보내기 PDF: 다크 모드 색·마우스 올린 칸 색이 남지 않게 / 한 주는 한 페이지에 통째로 */
+    .cal-cell:hover { background: transparent !important; }
+    .cal-cell.other:hover { background: var(--bg-other) !important; }
+    .cal-cell.today:hover { background: var(--cell-today) !important; }
+    .cal-week, .cal-dow, .cal-legend .lg { break-inside: avoid; page-break-inside: avoid; }
+    .cal-legend { break-before: auto; }
+    #bot-fab, #bot-panel, #office-float, #toast-wrap { display: none !important; }
   }
 </style>
 </head>
@@ -1499,7 +1507,7 @@ window.addEventListener('resize', fitWindowToWidth);
 fitWindowToWidth();
 
 /* 화면 파일 버전 — 업데이트할 때마다 update.json 의 version 과 같이 올림 */
-const APP_VERSION = '2.6.1';
+const APP_VERSION = '2.6.2';
 (() => { const el = document.getElementById('app-ver'); if (el) el.textContent = ' / PROJECT v' + APP_VERSION; })();
 
 /* ---------------- 클라우드 동기화 (Firebase Realtime Database) ----------------
