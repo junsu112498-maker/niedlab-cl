@@ -517,127 +517,235 @@ const isNight = () => { if (typeof window.__forceNight === 'boolean') return win
    x 0~8: 사무 공간 / x 9~20: 가운데 (위: 엘리베이터 복도, 가운데: 남자 화장실·복도·여자 화장실, 아래: 연결 복도) / x 21~29: 휴식 공간 */
 const OFF1 = 8, CEN0 = 9, CEN1 = 20, LOU0 = 21;
 const FACE = { '+y': [false, false], '+x': [false, true], '-y': [true, true], '-x': [true, false] };   // [뒷모습, 좌우뒤집기]
+/* ===== 자리 배치도 (26년 11월) ===== */
+const SEAT_GRID = [   // 위쪽 사무 공간 4줄 x 13열 ('' = 빈자리)
+  ['김미화', '최성훈', '이진규', '문소연', '권기량', '노호율', '강유나', '김다혜', '이채원', '이희성', '조민영', '김도형', '김유환'],
+  ['이승선', '권효림', '김보민', '양정은', '김현정', '양도담', '백인우', '김우경', '최호정', '이현영', '김성민', '차가영', '구가현'],
+  ['함승호', '최보윤', '박가은', '강준희', '장석규', '감유정', '권수환', '이유현', '최상현', '박혜인', '한새연', '김난영', '김슬기'],
+  ['김봉관', '김현진', '', '김솔아', '정주혜', '양근우', '백성찬', '강주연', '김다영', '김성찬', '박예린', '', ''],
+];
+const SEAT_COLS = [4, 6, 8, 9, 11, 12, 14, 15, 17, 18, 20, 21, 23];
+const A_TOP = ['김혜빈', '', '', '이홍규', '', '정혜윤'], A_BOT = ['이시연', '윤서아', '김희선', '방준수', '이호현', '이찬미'], A_COLS = [7, 9, 10, 12, 13, 15];
+const EXEC = ['전미란', '김관수', '성은화', '송세린', '박소연', ''];
+const TEAM_SIGNS = [['N스튜디오', 4.5], ['최성훈', 6.8], ['장석규', 10], ['노호율', 12.8], ['김다혜', 15], ['이희성', 17.6], ['조민영', 20], ['인테리어', 22.6]];
+
+/* ===== 배치도용 가구 ===== */
+function cubicle1Sprite(flip, online, items, night) {   // 1칸짜리 칸막이 책상
+  return sprite(`cub1|${flip}|${online}|${night}|${items.join(',')}`, [0, 0, T, T, 40], (g, P) => {
+    const Yf = (v, d) => flip ? T - v - d : v;
+    const B = (x, v, z, w, d, h, col, o) => box(g, P, x, Yf(v, d), z, w, d, h, col, o);
+    const TOP = '#f2f1ec', LEG = '#b9bcc4', FAB = '#b7b5b0', FABd = '#a19f9a';
+    const legs = () => { B(0.5, 2, 0, 1.5, 1.5, 11, LEG); B(0.5, 12, 0, 1.5, 1.5, 11, LEG); B(9, 3, 0, 6, 10, 10, '#e9e9e6', { edge: true }); };
+    const top = () => B(0, 1, 11, 16, 14, 2, TOP, { edge: true });
+    const part = () => { B(0, 14.5, 6, 16, 1.5, 16, FAB, { top: '#e4e2de', left: FAB, right: FABd }); B(0, 14.5, 21, 16, 1.5, 1, '#e9e8e4', { top: '#f4f3f0' }); };
+    const side = () => box(g, P, 15, 0.5, 6, 1, 15, 14, FAB, { top: '#e4e2de', left: FABd, right: FABd });
+    const kb = () => { B(3, 3, 13, 9, 3.5, 1, '#2e3038'); B(13, 4, 13, 2, 2.5, 1, '#2e3038'); };
+    const mon = () => {
+      B(5, 9, 13, 7, 4, 2, WOOD, { edge: true }); B(7.5, 10.5, 15, 2, 2, 2, '#1d1e24');
+      B(3, 10.5, 17, 11, 1.5, 9, '#1b1c22', { top: '#3a3c46' });
+      if (flip) { const s = (a, v, z) => P(3 + a, Yf(v, 0), z); poly(g, [s(1, 10.5, 18), s(10, 10.5, 18), s(10, 10.5, 25), s(1, 10.5, 25)], online ? (night ? '#5fb3ff' : '#7fc6ff') : '#2a2d38'); if (online) { const [ax, ay] = s(2, 10.5, 23); rect(g, ax, ay, 4, 1, '#d8efff'); } }
+      else { const [lx, ly] = P(13, Yf(12, 0), 19); rect(g, lx, ly, 1, 1, online ? '#6dff9a' : '#4a4d58'); }
+    };
+    const its = () => { const sl = [[0.5, 9.5], [12, 9]]; (items || []).slice(0, 2).forEach((it, i) => drawDeskItem(g, P, it, sl[i][0], Yf(sl[i][1], 4), 13)); };
+    if (!flip) { legs(); top(); kb(); its(); mon(); part(); side(); }
+    else { part(); legs(); top(); mon(); its(); kb(); side(); }
+  });
+}
+function rackSprite(v) {   // 창고 철제 선반
+  return sprite('rack|' + v, [0, 0, T, T, 44], (g, P) => {
+    for (const [lx, ly] of [[1, 2], [14, 2], [1, 12], [14, 12]]) box(g, P, lx, ly, 0, 1, 1, 38, '#6f7580');
+    for (const z of [2, 14, 26, 37]) box(g, P, 1, 2, z, 14, 11, 1, '#9aa0aa', { top: '#b9bec6' });
+    const cols = ['#c8a26a', '#b9894e', '#d8b884', '#9fb7c9', '#e6e1d6'];
+    for (const z of [3, 15, 27]) { let x = 2; let k = 0; while (x < 13) { const w = 3 + H(v + ':' + z + ':' + k) % 3, h = 5 + H('h' + v + z + k) % 5; if (H('e' + v + z + k) % 5) box(g, P, x, 4, z, Math.min(w, 14 - x), 8, h, cols[H('c' + v + z + k) % cols.length]); x += w + 0.5; k++; } }
+  });
+}
+function stairsSprite() {   // 계단 (한 칸, 위로 올라가는 계단처럼)
+  return sprite('stairs', [0, 0, T, T, 20], (g, P) => { for (let k = 0; k < 6; k++) box(g, P, 0, k * 2.6, 0, 16, 2.6, 2 + k * 2.4, k % 2 ? '#cfd3da' : '#c3c8d0', { top: '#e3e6eb' }); });
+}
+function elevWallSprite(n) {   // 엘리베이터 문 (y 방향 벽에 붙음, +y 면이 보임)
+  return sprite('elevw|' + n, [0, 0, T * 3, 4, 60], (g, P) => {
+    for (let i = 0; i < n; i++) {
+      const a = 4 + i * 22, b = a + 18;
+      poly(g, [P(a - 2, 0.5, 0), P(b + 2, 0.5, 0), P(b + 2, 0.5, 40), P(a - 2, 0.5, 40)], '#7d838b');
+      poly(g, [P(a, 0.5, 0), P(b, 0.5, 0), P(b, 0.5, 36), P(a, 0.5, 36)], '#c5cad1');
+      poly(g, [P((a + b) / 2 - 0.4, 0.5, 0), P((a + b) / 2 + 0.4, 0.5, 0), P((a + b) / 2 + 0.4, 0.5, 36), P((a + b) / 2 - 0.4, 0.5, 36)], '#8a9098');
+      poly(g, [P(a + 4, 0.5, 43), P(b - 4, 0.5, 43), P(b - 4, 0.5, 48), P(a + 4, 0.5, 48)], '#1b1c22');
+      const [r1, r2] = P(a + 8, 0.5, 46); rect(g, r1, r2, 2, 1, '#ff5a4a');
+    }
+  }, false);
+}
+function barXSprite(plant) {   // 창가 바 테이블 (x 방향)
+  return sprite('barx|' + plant, [0, 0, T, T, 40], (g, P) => {
+    box(g, P, 0, 10, 0, 16, 2, 20, '#1f2026');
+    box(g, P, 0, 4, 20, 16, 12, 2, '#2a2b30', { top: '#3a3b42', edge: true });
+    if (plant) { box(g, P, 5, 11, 22, 4, 4, 4, '#3a3b40'); const [sx, sy] = P(7, 13, 26); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.5; for (let t = 0; t < 7; t++) rect(g, sx + Math.cos(a) * t, sy + Math.sin(a) * t + t * t / 14, 1, 1, i % 2 ? '#3fa45b' : '#6fd08a'); } }
+  });
+}
+function partitionSprite(dirX) {   // 낮은 패브릭 칸막이 (한 칸)
+  return sprite('pt|' + dirX, [0, 0, T, T, 30], (g, P) => { if (dirX) box(g, P, 0, -0.8, 0, 16, 1.6, 22, '#b7b5b0', { top: '#e4e2de' }); else box(g, P, -0.8, 0, 0, 1.6, 16, 22, '#b7b5b0', { top: '#e4e2de', right: '#b7b5b0', left: '#a19f9a' }); });
+}
+
 function buildLayout() {
-  const n = Math.max(1, S.members.length);
-  const ceoIdx = S.members.findIndex(m => /대표/.test(m.name) && !/부대표/.test(m.name));   // 대표님은 대표님실로
-  const staff = S.members.filter((_, i) => i !== ceoIdx);
-  const units = Math.max(3, Math.ceil(staff.length / 6));
-  const RW = 30, RD = 2 + units * 5 + 5, TC1 = 3, BC0 = RD - 4, MID = Math.floor((TC1 + 1 + BC0) / 2);
-  const CEO0 = RD - 5, MEET0 = RD - 6;   // 대표님실 y CEO0~RD-1 (x 0~5) / 회의실 y MEET0~RD-1 (x 22~29)
-  const RM0 = BC0 - 6, WCD = Math.floor((TC1 + 1 + RM0) / 2), RMD = RM0 + 2;   // 화장실 y TC1+1~RM0-1, 프린트실·파우더룸 y RM0~BC0-1 / 문 위치
+  const RW = 34, RD = 32;
   const K = (x, y) => x + ',' + y;
-  const L = { RW, RD, TC1, BC0, MID, CEO0, MEET0, RM0, K, objs: [], blocked: new Set(), edges: new Set(), spots: [], desks: [], npcs: [] };
+  const L = { RW, RD, K, objs: [], blocked: new Set(), edges: new Set(), spots: [], desks: [], npcs: [], floaters: new Set(), labels: [], zones: [] };
   const block = (x, y) => L.blocked.add(K(x, y));
   const obj = (o) => L.objs.push(o);
   const edge = (a, b, c, d) => { L.edges.add(`${a},${b}>${c},${d}`); L.edges.add(`${c},${d}>${a},${b}`); };
-  const IW = '#e4e2dc', IH = 16;
-  const wallX = (x, Y, h, col, kind) => { edge(x, Y - 1, x, Y); obj({ s: () => wallSegSprite(true, h, col, kind), wx: x * T, wy: Y * T, d: x + 0.5 + Y }); };
-  const wallY = (X, y, h, col, kind) => { edge(X - 1, y, X, y); obj({ s: () => wallSegSprite(false, h, col, kind), wx: X * T, wy: y * T, d: X + y + 0.5 }); };
+  const IW = '#e4e2dc', CW = '#cfccc5', IH = 16, segs = new Set();
+  const wallX = (x, Y, h, col, kind) => { const k = 'x' + x + ',' + Y; if (segs.has(k)) return; segs.add(k); edge(x, Y - 1, x, Y); obj({ s: () => wallSegSprite(true, h, col, kind), wx: x * T, wy: Y * T, d: x + 0.5 + Y }); };
+  const wallY = (X, y, h, col, kind) => { const k = 'y' + X + ',' + y; if (segs.has(k)) return; segs.add(k); edge(X - 1, y, X, y); obj({ s: () => wallSegSprite(false, h, col, kind), wx: X * T, wy: y * T, d: X + y + 0.5 }); };
+  const glass = (k) => k === 'glass';
+  // 방 하나: x0~x1, y0~y1 (포함). doors: {N:[x..], S:[x..], W:[y..], E:[y..]}
+  const room = (x0, y0, x1, y1, style, doors, skip) => {
+    doors = doors || {}; skip = skip || {};
+    const h = glass(style) ? 24 : IH, col = style === 'core' ? CW : IW, kind = glass(style) ? 'glass' : undefined;
+    if (!skip.N && y0 > 0) for (let x = x0; x <= x1; x++) if (!(doors.N || []).includes(x)) wallX(x, y0, h, col, kind);
+    if (!skip.S && y1 + 1 < RD) for (let x = x0; x <= x1; x++) if (!(doors.S || []).includes(x)) wallX(x, y1 + 1, h, col, kind);
+    if (!skip.W && x0 > 0) for (let y = y0; y <= y1; y++) if (!(doors.W || []).includes(y)) wallY(x0, y, h, col, kind);
+    if (!skip.E && x1 + 1 < RW) for (let y = y0; y <= y1; y++) if (!(doors.E || []).includes(y)) wallY(x1 + 1, y, h, col, kind);
+  };
+  const zone = (x0, y0, x1, y1, kind) => L.zones.push({ x0, y0, x1, y1, kind });
   const put = (s, tx, ty, w, h, dd, blk = true) => { obj({ s, wx: tx * T, wy: ty * T, d: tx + w / 2 + ty + h / 2 + (dd || 0) }); if (blk) for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) block(tx + a, ty + b); };
   const spot = (x, y, face, pose, z, n) => L.spots.push({ x, y, face, pose: pose || 'stand', z: z || 0, n });
   const chair = (kind, face, tx, ty, ox) => { const front = face === '-y' || face === '-x'; obj({ s: () => chairSprite(kind, face), wx: tx * T + (ox || 0), wy: ty * T, d: tx + (ox || 0) / T + 0.5 + ty + 0.5 + (front ? 0.1 : -0.1) }); };
   const seat = (kind, face, x, y, n) => { chair(kind, face, x, y); block(x, y); spot(x, y, face, 'sofa', 2, n); };
+  const label = (t, x, y, z, kind) => L.labels.push({ t, x: x * T, y: y * T, z: z || 30, kind: kind || 'room' });
 
-  /* --- 안쪽 벽 (낮게 잘라서 안이 보이게) --- */
-  for (let y = 0; y <= TC1; y++) if (y !== 2) { wallY(CEN0, y, IH, IW); wallY(LOU0, y, IH, IW); }      // 엘베 복도 ↔ 사무실/휴게실 (y=2 유리문)
-  for (let y = TC1 + 1; y < BC0; y++) { if (y >= RM0) wallY(CEN0, y, 24, '', 'glass'); else wallY(CEN0, y, IH, IW); wallY(LOU0, y, IH, IW); }   // 화장실·프린트실(유리)·파우더룸 바깥벽
-  for (const x of [9, 10, 11, 12, 17, 18, 19, 20]) wallX(x, TC1 + 1, IH, IW);
-  const PD = 11, WD = 18;   // 프린트실·파우더룸 입구 (6시 복도 쪽)
-  for (const x of [9, 10, 12]) wallX(x, BC0, 24, '', 'glass');   // 프린트실: 유리벽
-  for (const x of [17, 19, 20]) wallX(x, BC0, IH, IW);
-  for (let y = TC1 + 1; y < BC0; y++) if (y !== WCD) { if (y >= RM0) wallY(13, y, 24, '', 'glass'); else wallY(13, y, IH, IW); wallY(17, y, IH, IW); }  // ↔ 가운데 복도 (화장실 문)
-  for (const x of [9, 10, 11, 12]) wallX(x, RM0, 24, '', 'glass');   // 남자 화장실 ↔ 프린트실 (유리)
-  for (const x of [17, 18, 19, 20]) wallX(x, RM0, IH, IW);            // 여자 화장실 ↔ 파우더룸
-  for (const X of [CEN0, LOU0]) for (const y of [2, 3]) obj({ s: () => doorPostSprite(), wx: X * T - 1.5, wy: y * T - 1.5, d: X + y + 0.6 });
-  /* --- 창가 (앞쪽 두 면은 낮은 창턱 + 창틀) --- */
-  for (let x = 0; x < RW; x++) wallX(x, RD, 0, '', 'sill');
-  for (let y = 0; y < RD; y++) wallY(RW, y, 0, '', 'sill');
+  // 이름 → 앱 사용자 연결 (명단 이름이 "방준수 선임" 이어도 "방준수" 로 찾음)
+  const used = new Set();
+  const memberFor = (nm) => { if (!nm) return null; const m = S.members.find(x => !used.has(x.id) && (x.name === nm || x.name.split(/\s+/)[0] === nm || x.name.startsWith(nm))); if (m) used.add(m.id); return m; };
+  const empties = [];
+  const addDesk = (nm, d) => {
+    const m = memberFor(nm);
+    d.name = nm; d.app = !!m; d.id = m ? m.id : (nm ? 'seat_' + nm : null);
+    if (d.id) L.desks.push(d); else empties.push(d);
+    obj({ desk: d, wx: d.tx * T, wy: d.ty * T, d: d.tx + (d.w || 1) / 2 + d.ty + 0.5 });
+    const cx = d.chair.x, cy = d.chair.y; block(d.tx, d.ty); if (d.w === 2) block(d.tx + 1, d.ty); block(cx, cy); if (d.w === 2) block(cx + 1, cy);
+    chair(d.chairKind || 'mesh', d.face, cx, cy, d.w === 2 ? 8 : 0);
+  };
 
-  /* --- 사무 공간: 2자리씩 마주 보는 칸막이 책상, 명단 순서대로 --- */
-  const cols = [1, 3, 6]; let i = 0;
-  for (let u = 0; u < units; u++) {   // 빈 자리도 책상은 놓아둠
-    const y0 = 1 + u * 5;
-    for (const flip of [false, true]) for (const c of cols) {
-      const m = i < staff.length ? staff[i] : null; const slot = i; i++;
-      const ty = y0 + (flip ? 2 : 1), cy = flip ? y0 + 3 : y0, face = flip ? '-y' : '+y';
-      const npcId = !m && H('npc' + slot) % 100 < 85 ? 'npc' + slot : null;   // 빈 자리 대부분에 이름 없는 동료
-      const d = { id: m ? m.id : npcId, npc: !m && !!npcId, tx: c, ty, flip, endR: c !== 1, chair: { x: c, y: cy }, face };
-      if (m) L.desks.push(d); else if (npcId) L.npcs.push(d);
-      block(c, ty); block(c + 1, ty); block(c, cy); block(c + 1, cy);
-      obj({ desk: d, wx: c * T, wy: ty * T, d: c + 1 + ty + 0.5 });
-      chair('mesh', face, c, cy, 8);
-      if (m) spot(c, flip ? y0 + 4 : Math.max(0, y0 - 1), flip ? '-y' : '+y', 'stand', 0, '동료');
-    }
-  }
-  put(() => plantSprite(true, 0), 0, 0, 1, 1);
-  put(() => purifierSprite(), 8, 2, 1, 1); put(() => purifierSprite(), 8, CEO0 - 2, 1, 1);
-  for (const y of [3, 8, 13]) if (y < CEO0 - 1) spot(0, y, '-x', 'stand', 0, '창가');
-  for (const x of [2, 4, 6]) spot(x, 0, '-y', 'stand', 0, '클립보드');
+  /* --- 구역 바닥 --- */
+  zone(28, 1, 33, 12, 'ceo'); zone(1, 11, 5, 14, 'print'); zone(19, 11, 22, 14, 'print');
+  zone(2, 15, 16, 22, 'core'); zone(3, 19, 16, 20, 'wc'); zone(17, 15, 18, 22, 'tc'); zone(19, 15, 21, 22, 'tc'); zone(22, 15, 33, 22, 'storage');
+  zone(0, 26, 10, 31, 'meet'); zone(12, 23, 22, 31, 'lou'); zone(28, 24, 33, 31, 'ceo');
 
-  /* --- 1. 대표님실 (사무 공간 6시 쪽 끝, 유리벽) --- */
-  for (let x = 0; x <= 5; x++) if (x !== 3) wallX(x, CEO0, 24, '', 'glass');
-  for (let y = CEO0; y < RD; y++) wallY(6, y, 24, '', 'glass');
-  put(() => roomSignSprite('ceo'), 4, CEO0 - 1, 1, 1);
-  { const d = { id: ceoIdx >= 0 ? S.members[ceoIdx].id : 'npc-ceo', npc: ceoIdx < 0, ceo: true, tx: 0, ty: RD - 3, chair: { x: 0, y: RD - 4 }, face: '+y' };
-    if (ceoIdx >= 0) L.desks.push(d); else L.npcs.push(d);
-    block(0, RD - 3); block(1, RD - 3); block(0, RD - 4); block(1, RD - 4);
-    obj({ desk: d, wx: 0, wy: (RD - 3) * T, d: 1 + RD - 3 + 0.5 }); chair('leather', '+y', 0, RD - 4, 8); }
-  put(() => paperShelfSprite(), 4, CEO0, 2, 1);
-  put(() => sofaSprite('#2a2b30'), 3, RD - 2, 2, 1); put(() => lowTableSprite(), 3, RD - 1, 2, 1);
-  put(() => plantSprite(true, 1), 0, RD - 1, 1, 1); put(() => plantSprite(true, 0), 5, RD - 1, 1, 1); put(() => plantSprite(false, 0), 2, RD - 3, 1, 1);
+  /* --- 위쪽 사무 공간: 배치도 이름 그대로 --- */
+  SEAT_GRID.forEach((row, r) => row.forEach((nm, c) => {
+    const flip = r % 2 === 1, base = r < 2 ? 1 : 6, x = SEAT_COLS[c];
+    const ty = base + (flip ? 2 : 1), cy = flip ? base + 3 : base;
+    addDesk(nm, { tx: x, ty, flip, chair: { x, y: cy }, face: flip ? '-y' : '+y', kind: 'cub1' });
+  }));
+  TEAM_SIGNS.forEach(([t, x]) => label(t, x, 0.2, 46, 'team'));
+  for (let y = 1; y <= 9; y++) obj({ s: () => partitionSprite(false), wx: 3 * T, wy: y * T, d: 3 + y + 0.5 });   // 김주영 자리 칸막이
+  for (let y = 1; y <= 9; y++) edge(2, y, 3, y);
+  addDesk('김주영', { tx: 1, ty: 4, flip: false, chair: { x: 1, y: 3 }, face: '+y', kind: 'cub1', ceo: true });
+  label('C1', 1.5, 5, 28);
+  put(() => plantSprite(true, 0), 0, 0, 1, 1); put(() => plantSprite(true, 1), 24, 0, 1, 1);
+  put(() => purifierSprite(), 25, 5, 1, 1);
 
-  /* --- 엘리베이터 복도 (12시) --- */
-  put(() => benchSprite(true), 17, 1, 2, 1, 0); put(() => plantSprite(true, 2), 20, 0, 1, 1); put(() => plantSprite(true, 2), 9, 0, 1, 1);
-  spot(11, 1, '-y', 'stand', 0, '엘리베이터'); spot(15, 1, '-y', 'stand', 0, '엘리베이터');
-  /* --- 화장실 (가운데 위쪽) --- */
-  for (const x of [9, 10, 11]) put(() => stallSprite('#8fa6c8'), x, TC1 + 1, 1, 1);
-  for (const x of [18, 19, 20]) put(() => stallSprite('#d6a0a8'), x, TC1 + 1, 1, 1);
-  for (const x of [9, 10]) put(() => sinkSprite(), x, RM0 - 1, 1, 1);
-  for (const x of [19, 20]) put(() => sinkSprite(), x, RM0 - 1, 1, 1);
-  put(() => signSprite(false), 13, WCD - 1, 1, 1); put(() => signSprite(true), 16, WCD - 1, 1, 1);
-  /* --- 2. 프린트실 (가운데 왼쪽 아래) --- */
-  put(() => paperShelfSprite(), 10, RM0, 2, 1); put(() => shredderSprite(), 12, RM0, 1, 1);
-  put(() => copierSprite(), 9, RM0 + 2, 1, 1); put(() => copierSprite(), 9, RM0 + 4, 1, 1);
-  put(() => workTableSprite(), 11, RM0 + 3, 2, 1);
-  spot(10, RM0 + 2, '-x', 'stand', 0, '복합기'); spot(10, RM0 + 4, '-x', 'stand', 0, '복합기'); spot(12, RM0 + 4, '-y', 'stand', 0, '작업대');
-  put(() => roomSignSprite('print'), PD - 1, BC0, 1, 1);
-  /* --- 3. 파우더룸 (가운데 오른쪽 아래) --- */
-  for (const x of [18, 19, 20]) { put(() => vanitySprite(), x, RM0, 1, 1); chair('stool', '-y', x, RM0 + 1); block(x, RM0 + 1); }
-  put(() => standMirrorSprite(), 17, RMD + 1, 1, 1); put(() => poufSprite('#f28bb6'), 19, RMD + 1, 1, 1); put(() => poufSprite('#f2c94c'), 20, BC0 - 1, 1, 1);
-  put(() => roomSignSprite('powder'), WD + 1, BC0, 1, 1);
-  /* --- 연결 복도 (6시, 창가) --- */
-  put(() => benchSprite(true), 14, RD - 1, 2, 1); put(() => plantSprite(true, 1), 12, RD - 1, 1, 1); put(() => plantSprite(true, 0), 18, RD - 1, 1, 1);
-  spot(11, RD - 1, '+y', 'stand', 0, '창밖'); spot(17, RD - 1, '+y', 'stand', 0, '창밖'); spot(15, MID, '+y', 'stand', 0, '복도');
+  /* --- 오른쪽 임원실 5칸 --- */
+  EXEC.forEach((nm, i) => {
+    const y0 = 1 + i * 2;
+    room(28, y0, 33, y0 + 1, 'wall', { W: [y0] }, { E: true });
+    addDesk(nm, { tx: 31, ty: y0 + 1, flip: false, chair: { x: 31, y: y0 }, face: '+y', kind: 'exec', w: 2, chairKind: 'leather' });
+    put(() => plantSprite(false, i % 2), 33, y0, 1, 1);
+    put(() => roundTableSprite(), 29, y0 + 1, 1, 1);
+  });
 
-  /* --- 휴식 공간 --- */
-  // 탕비실 (뒤쪽 벽: 검정 수납장·냉장고, 앞에 스테인리스 조리대)
-  for (let k = 0; k < 5; k++) put(() => cabinetSprite(k, isNight()), 22 + k, 0, 1, 1);
-  put(() => fridgeSprite(), 27, 0, 1, 1); put(() => plantSprite(true, 0), 28, 0, 1, 1);
-  for (let k = 0; k < 5; k++) put(() => steelCounterSprite(k), 22 + k, 2, 1, 1);
-  spot(23, 3, '-y', 'stand', 0, '커피'); spot(25, 3, '-y', 'stand', 0, '커피'); spot(27, 1, '-y', 'stand', 0, '냉장고');
-  // 창가 바 테이블 (회의실 앞까지)
-  for (let y = 2; y < MEET0; y++) put(() => barSprite(y % 3 === 0), 29, y, 1, 1);
-  for (let y = 3; y < MEET0 - 1; y++) { chair('stool', '+x', 28, y); block(28, y); if (y % 2) spot(28, y, '+x', 'sofa', 9, '바 테이블'); }
-  // 둥근 테이블
-  for (let ty = 6; ty <= MEET0 - 2; ty += 4) for (const tx of [23, 26]) {
+  /* --- 가운데 줄 --- */
+  room(1, 11, 5, 14, 'glass', { E: [12] }, { S: true });
+  put(() => copierSprite(), 1, 11, 1, 1); put(() => copierSprite(), 2, 11, 1, 1); put(() => workTableSprite(), 3, 13, 2, 1);
+  spot(1, 12, '-y', 'stand', 0, '복합기'); label('프린터(회의실)', 3, 12, 26);
+  A_TOP.forEach((nm, i) => addDesk(nm, { tx: A_COLS[i], ty: 12, flip: false, chair: { x: A_COLS[i], y: 11 }, face: '+y', kind: 'cub1' }));
+  A_BOT.forEach((nm, i) => addDesk(nm, { tx: A_COLS[i], ty: 13, flip: true, chair: { x: A_COLS[i], y: 14 }, face: '-y', kind: 'cub1' }));
+  label('A 스튜디오', 11, 12.5, 34, 'team');
+  room(19, 11, 22, 14, 'wall', { W: [12] }, { S: true });
+  put(() => copierSprite(), 21, 11, 1, 1); put(() => steelCounterSprite(1), 22, 11, 1, 1); put(() => steelCounterSprite(3), 22, 12, 1, 1);
+  spot(20, 11, '+x', 'stand', 0, '복합기'); label('프린터(탕비실)', 20.5, 13, 26);
+  room(23, 11, 26, 14, 'glass', { N: [24] }, { S: true, E: true, W: true });
+  addDesk('하민경', { tx: 24, ty: 12, flip: false, chair: { x: 24, y: 11 }, face: '+y', kind: 'cub1' });
+  addDesk('원규하', { tx: 25, ty: 13, flip: true, chair: { x: 25, y: 14 }, face: '-y', kind: 'cub1' });
+  put(() => plantSprite(true, 1), 26, 11, 1, 1);
+
+  /* --- 코어: 화장실·계단·비상용 엘리베이터 --- */
+  room(2, 15, 16, 22, 'core', { W: [18], E: [18] });
+  for (let x = 2; x <= 16; x++) { wallX(x, 18, IH, CW); if (x !== 5 && x !== 11) wallX(x, 19, IH, CW); if (x !== 15) wallX(x, 21, IH, CW); }
+  for (const X of [5, 9, 13]) for (let y = 15; y <= 17; y++) wallY(X, y, IH, CW);
+  for (let y = 19; y <= 20; y++) wallY(9, y, IH, CW);
+  put(() => elevWallSprite(1), 13, 15, 3, 1, 0, false); label('ELEV #3 (비상용)', 15, 16.5, 34);
+  for (const x of [3, 4]) put(() => stallSprite('#8fa6c8'), x, 19, 1, 1);
+  for (const x of [6, 7]) put(() => sinkSprite(), x, 20, 1, 1);
+  for (const x of [10, 11, 12]) put(() => stallSprite('#d6a0a8'), x, 19, 1, 1);
+  put(() => sinkSprite(), 14, 20, 1, 1);
+  put(() => signSprite(false), 4, 18, 1, 1, 0, false); put(() => signSprite(true), 12, 18, 1, 1, 0, false);
+  for (let x = 3; x <= 14; x++) for (const y of [21, 22]) put(() => stairsSprite(), x, y, 1, 1);
+  label('계단', 9, 22, 22); label('화장실', 8, 19.5, 30);
+  for (const y of [16, 17]) for (const x of [3, 4, 6, 7, 8, 10, 11]) block(x, y);   // 작은 실(청소·설비)
+  spot(5, 18, '+y', 'stand', 0, '복도'); spot(11, 18, '+y', 'stand', 0, '복도');
+
+  /* --- 가운데 복도 + 엘리베이터 #1·#2 --- */
+  room(19, 15, 21, 22, 'wall', { W: [16, 17, 18, 19, 20, 21, 22] }, { E: true });
+  obj({ s: () => elevWallSprite(2), wx: 19 * T, wy: 15 * T, d: 20.5 + 15 + 0.55 });
+  put(() => benchSprite(false), 21, 20, 1, 2); put(() => plantSprite(true, 2), 19, 22, 1, 1);
+  label('ELEV #1 · #2', 20.5, 16.5, 50); label('NIED LAB', 18, 15.2, 54, 'team');
+  spot(19, 16, '-y', 'stand', 0, '엘리베이터'); spot(20, 16, '-y', 'stand', 0, '엘리베이터');
+  /* --- 창고 --- */
+  room(22, 15, 33, 22, 'wall', { W: [17] }, { E: true });
+  for (let x = 23; x <= 32; x++) { if (x === 27 || x === 28) continue; put(() => rackSprite('a' + x), x, 16, 1, 1); put(() => rackSprite('b' + x), x, 19, 1, 1); }
+  for (const x of [24, 31]) put(() => rackSprite('c' + x), x, 22, 1, 1);
+  label('창고', 27.5, 18.5, 30);
+
+  /* --- 아래: 회의실 3·2·1 --- */
+  room(0, 26, 4, 31, 'glass', { N: [2] }, { S: true }); room(5, 26, 7, 31, 'glass', { N: [6] }, { S: true }); room(8, 26, 10, 31, 'glass', { N: [9] }, { S: true });
+  put(() => meetTableSprite(), 1, 28, 3, 2);
+  for (const x of [1, 2, 3]) { seat('leather', '+y', x, 27, '회의'); seat('leather', '-y', x, 30, '회의'); }
+  for (const [x0, x1] of [[5, 7], [8, 10]]) { const cx = x0 + 1; put(() => roundTableSprite(), cx, 28, 1, 1); put(() => roundTableSprite(), cx, 29, 1, 1); for (const y of [28, 29]) { seat('mesh', '+x', x0, y, '회의'); seat('mesh', '-x', x1, y, '회의'); } }
+  label('회의실3', 2, 26.6, 30); label('회의실2', 6, 26.6, 30); label('회의실1', 9, 26.6, 30);
+  /* --- 라운지 (탕비 + 둥근 테이블 + 창가 바) --- */
+  put(() => steelXSprite(1), 11, 26, 1, 1); put(() => steelXSprite(3), 11, 27, 1, 1); put(() => steelXSprite(2), 11, 28, 1, 1);
+  for (let y = 25; y <= 28; y++) put(() => steelXSprite(y % 2 ? 0 : 2), 13, y, 1, 1);
+  spot(12, 26, '-x', 'stand', 0, '커피'); spot(14, 26, '-x', 'stand', 0, '커피'); spot(12, 28, '-x', 'stand', 0, '싱크');
+  for (const [tx, ty] of [[17, 24], [20, 24], [17, 27], [20, 27]]) {
     put(() => roundTableSprite(), tx, ty, 1, 1);
     [[tx - 1, ty, '+x'], [tx + 1, ty, '-x'], [tx, ty - 1, '+y'], [tx, ty + 1, '-y']].forEach(([sx, sy, f], j) => { if (L.blocked.has(K(sx, sy))) return; seat(H('c' + tx + ty + j) % 2 ? 'wood' : 'leather', f, sx, sy, '테이블'); });
   }
-  // 4. 회의실 (휴식 공간 6시 쪽, 오른쪽 창가 벽까지, 유리벽 + TV)
-  for (let x = 22; x < RW; x++) wallX(x, MEET0, 24, '', 'glass');
-  for (let y = MEET0; y < RD; y++) if (y !== RD - 3) wallY(22, y, 24, '', 'glass');
-  obj({ s: () => wallTvSprite(), wx: 24.5 * T, wy: MEET0 * T, d: 25.5 + MEET0 + 0.55 });
-  put(() => meetTableSprite(), 23, RD - 4, 3, 2); put(() => meetTableSprite(), 26, RD - 4, 3, 2);
-  for (let x = 23; x <= 28; x++) { seat('leather', '+y', x, RD - 5, '회의'); seat('leather', '-y', x, RD - 2, '회의'); }
-  seat('leather', '-x', 29, RD - 4, '회의'); seat('leather', '-x', 29, RD - 3, '회의');
-  put(() => plantSprite(true, 0), 29, RD - 1, 1, 1); put(() => plantSprite(true, 1), 23, RD - 1, 1, 1);
+  for (let x = 13; x <= 22; x++) put(() => barXSprite(x % 3 === 0), x, 31, 1, 1);
+  for (let x = 15; x <= 21; x++) { chair('stool', '+y', x, 30); block(x, 30); if (x % 2) spot(x, 30, '+y', 'sofa', 9, '바 테이블'); }
+  label('라운지', 18, 25.5, 30);
+  /* --- 경영지원 --- */
+  room(23, 24, 27, 31, 'glass', { N: [24] }, { S: true, E: true });
+  addDesk('임하영', { tx: 24, ty: 26, flip: false, chair: { x: 24, y: 25 }, face: '+y', kind: 'cub1' });
+  addDesk('장은정', { tx: 26, ty: 26, flip: false, chair: { x: 26, y: 25 }, face: '+y', kind: 'cub1' });
+  addDesk('김은주', { tx: 26, ty: 27, flip: true, chair: { x: 26, y: 28 }, face: '-y', kind: 'cub1' });
+  put(() => printerSprite(), 24, 30, 1, 1); put(() => plantSprite(true, 0), 27, 31, 1, 1);
+  label('경영지원', 25, 29.5, 26);
+  /* --- 의장실 --- */
+  room(28, 24, 33, 31, 'wall', { W: [25] }, { S: true, E: true });
+  addDesk('최갑선', { tx: 31, ty: 29, flip: false, chair: { x: 31, y: 28 }, face: '+y', kind: 'exec', w: 2, chairKind: 'leather' });
+  put(() => roundTableSprite(), 30, 26, 1, 1); seat('leather', '+x', 29, 26, '의장실'); seat('leather', '-x', 31, 26, '의장실');
+  put(() => sofaSprite('#2a2b30'), 29, 31, 2, 1); put(() => plantSprite(true, 1), 33, 24, 1, 1); put(() => paperShelfSprite(), 32, 24, 1, 1);
+  label('의장실', 31, 24.8, 30);
+  /* --- 창가 --- */
+  for (let x = 0; x < RW; x++) wallX(x, RD, 0, '', 'sill');
+  for (let y = 0; y < RD; y++) wallY(RW, y, 0, '', 'sill');
+  for (const y of [6, 13, 19, 24]) spot(0, y, '-x', 'stand', 0, '창가');
+  for (const x of [5, 13, 19]) spot(x, 0, '-y', 'stand', 0, '창가');
+  put(() => plantSprite(true, 1), 0, 23, 1, 1); put(() => plantSprite(true, 0), 22, 23, 1, 1);
+
+  // 배치도에 없는 앱 사용자 → 빈자리 → 그래도 없으면 돌아다니기만
+  for (const m of S.members) if (!used.has(m.id)) {
+    const d = empties.shift();
+    if (d) { d.id = m.id; d.app = true; d.name = m.name.split(/\s+/)[0]; L.desks.push(d); used.add(m.id); }
+    else { L.floaters.add(m.id); L.desks.push({ id: m.id, app: true, name: m.name.split(/\s+/)[0], floater: true }); used.add(m.id); }
+  }
   return L;
 }
 
 /* ===== 길찾기 (타일, 벽 고려, 결정적) ===== */
 const pathCache = new Map();
 function bfs(L, a, b) {
-  const key = `${a.x},${a.y}>${b.x},${b.y}|${L.RD}|${L.desks.length}`; if (pathCache.has(key)) return pathCache.get(key);
+  const key = `${a.x},${a.y}>${b.x},${b.y}|${L.RW}x${L.RD}`; if (pathCache.has(key)) return pathCache.get(key);
   const ok = (x, y, px, py) => x >= 0 && y >= 0 && x < L.RW && y < L.RD && !L.edges.has(`${px},${py}>${x},${y}`) && (!L.blocked.has(L.K(x, y)) || (x === b.x && y === b.y));
   const prev = new Map(), q = [[a.x, a.y]]; prev.set(L.K(a.x, a.y), null); let qi = 0;
   while (qi < q.length) { const [x, y] = q[qi++]; if (x === b.x && y === b.y) break; for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const nx = x + dx, ny = y + dy, k = L.K(nx, ny); if (!prev.has(k) && ok(nx, ny, x, y)) { prev.set(k, [x, y]); q.push([nx, ny]); } } }
@@ -646,17 +754,16 @@ function bfs(L, a, b) {
 }
 const EPOCH = 30000;
 function endOf(id, e, L) {
-  if (String(id).startsWith('mini_')) {   // 미니미: 책상 없이 정해 둔 단골 자리 + 가끔 돌아다님
+  if (String(id).startsWith('mini_') || L.floaters.has(id)) {   // 미니미: 책상 없이 정해 둔 단골 자리 + 가끔 돌아다님
     const sp = L.spots.filter(x => x.n !== '동료'); if (!sp.length) return null;
     const home = sp[H(id) % sp.length], h = H(id + ':' + e);
     return h % 100 < 45 ? home : sp[(h >>> 8) % sp.length];
   }
-  const d = L.desks.find(x => x.id === id) || L.npcs.find(x => x.id === id); if (!d) return null;
+  const d = L.desks.find(x => x.id === id) || L.npcs.find(x => x.id === id); if (!d || !d.chair) return null;
   const h = H(id + ':' + e);
-  const home = { x: d.chair.x, y: d.chair.y, face: d.face, pose: 'sit', z: 0, ox: 8, home: true };
-  if (h % 100 < (d.npc ? 62 : 52)) return home;
-  const sp = L.spots.filter(s => !(s.n === '동료' && s.x === d.chair.x && Math.abs(s.y - d.chair.y) <= 1));
-  return sp[(h >>> 8) % sp.length] || home;
+  const home = { x: d.chair.x, y: d.chair.y, face: d.face, pose: 'sit', z: 0, ox: d.w === 2 ? 8 : 0, home: true };
+  if (h % 100 < (d.app ? 55 : 62)) return home;
+  return L.spots[(h >>> 8) % L.spots.length] || home;
 }
 function posAt(id, t, L) {
   const e = Math.floor(t / EPOCH), p = (t - e * EPOCH) / EPOCH;
@@ -695,68 +802,43 @@ function drawBG(L, sz, night) {
     for (let wy = base - h + 4; wy < base + 60; wy += 6) for (let wx = x + 3; wx < x + w - 3; wx += 5) if (H('w' + i + wx + wy) % (night ? 3 : 5) === 0) rect(g, wx, wy, 2, 3, night ? '#ffd982' : '#e8f2fb');
     x += w + 2;
   }
-  // 바닥판(건물 슬래브)
   box(g, P, -2, -2, -10, Wx + 2, Wy + 2, 10, '#bdb8af', { top: '#cfc5b4', left: '#c9c4bb', right: '#a9a49b' });
   // 바닥 (구역별)
-  const zone = (x, y) => (x <= 5 && y >= L.CEO0) ? 'ceo' : x <= OFF1 ? 'off' : (x >= 22 && y >= L.MEET0) ? 'meet' : x >= LOU0 ? 'lou' : y <= L.TC1 ? 'tc' : y >= L.BC0 ? 'bc' : (x <= 12 && y < L.RM0) ? 'wc' : (x >= 17 && y < L.RM0) ? 'wc' : x <= 12 ? 'print' : x >= 17 ? 'powder' : 'mc';
+  const kindAt = (x, y) => { let k = 'off'; for (const z of L.zones) if (x >= z.x0 && x <= z.x1 && y >= z.y0 && y <= z.y1) k = z.kind; return k; };
   for (let y = 0; y < L.RD; y++) for (let x = 0; x < L.RW; x++) {
-    const z = zone(x, y), h = H('fl' + x + ':' + y), q = (a, b) => P(x * T + a, y * T + b, 0);
+    const z = kindAt(x, y), h = H('fl' + x + ':' + y), q = (a, b) => P(x * T + a, y * T + b, 0);
     const tile = (col) => poly(g, [q(0, 0), q(16, 0), q(16, 16), q(0, 16)], col);
-    if (z === 'off' || z === 'bc' || z === 'mc') {
-      tile(['#d4cab8', '#d0c6b3', '#d8cebd'][h % 3]);
-      for (let k = 0; k < 5; k++) { const a = H('sp' + x + y + k); px1(x * T + a % 16, y * T + (a >>> 5) % 16, 0, a % 2 ? '#c6bba8' : '#ddd4c4'); }
-      if (x % 4 === 0) for (let t = 0; t < 16; t++) px1(x * T, y * T + t, 0, '#bfb4a1');
-    } else if (z === 'tc') { tile(h % 2 ? '#ece9e3' : '#e7e4dd'); for (let t = 0; t < 16; t++) { px1(x * T, y * T + t, 0, '#d4d0c8'); px1(x * T + t, y * T, 0, '#d4d0c8'); } }
-    else if (z === 'ceo') { const py = Math.floor((y * T) / 4); for (let k = 0; k < 4; k++) poly(g, [q(0, k * 4), q(16, k * 4), q(16, k * 4 + 4), q(0, k * 4 + 4)], ['#9a6440', '#8f5b39', '#a36b45'][H('cw' + x + ':' + (y * 4 + k)) % 3]); for (let t = 0; t < 16; t += 2) px1(x * T + t, y * T, 0, '#7d4c2f'); }
+    const grid = (c1, half) => { for (let t = 0; t < 16; t++) { px1(x * T, y * T + t, 0, c1); px1(x * T + t, y * T, 0, c1); if (half) { px1(x * T + 8, y * T + t, 0, c1); px1(x * T + t, y * T + 8, 0, c1); } } };
+    if (z === 'off') { tile(['#d4cab8', '#d0c6b3', '#d8cebd'][h % 3]); for (let k = 0; k < 5; k++) { const a = H('sp' + x + y + k); px1(x * T + a % 16, y * T + (a >>> 5) % 16, 0, a % 2 ? '#c6bba8' : '#ddd4c4'); } if (x % 4 === 0) for (let t = 0; t < 16; t++) px1(x * T, y * T + t, 0, '#bfb4a1'); }
+    else if (z === 'tc') { tile(h % 2 ? '#ece9e3' : '#e7e4dd'); grid('#d4d0c8'); }
+    else if (z === 'wc') { tile('#e6edf2'); grid('#cdd8df', true); }
+    else if (z === 'core') { tile(h % 2 ? '#dcdde0' : '#d6d8db'); grid('#c7c9ce'); }
+    else if (z === 'print') { tile(h % 2 ? '#dfe1e4' : '#d9dbdf'); grid('#c8cbd1'); }
+    else if (z === 'storage') { tile(['#b3afa7', '#aea9a1', '#b8b4ac'][h % 3]); for (let k = 0; k < 6; k++) { const a = H('st' + x + y + k); px1(x * T + a % 16, y * T + (a >>> 5) % 16, 0, '#a19c93'); } }
+    else if (z === 'ceo') { for (let k = 0; k < 4; k++) poly(g, [q(0, k * 4), q(16, k * 4), q(16, k * 4 + 4), q(0, k * 4 + 4)], ['#9a6440', '#8f5b39', '#a36b45'][H('cw' + x + ':' + (y * 4 + k)) % 3]); for (let t = 0; t < 16; t += 2) px1(x * T + t, y * T, 0, '#7d4c2f'); }
     else if (z === 'meet') { tile('#4c5a6a'); for (let k = 0; k < 8; k++) { const a = H('mt' + x + y + k); px1(x * T + a % 16, y * T + (a >>> 5) % 16, 0, '#566575'); } }
-    else if (z === 'print') { tile(h % 2 ? '#dfe1e4' : '#d9dbdf'); for (let t = 0; t < 16; t++) { px1(x * T, y * T + t, 0, '#c8cbd1'); px1(x * T + t, y * T, 0, '#c8cbd1'); } }
-    else if (z === 'powder') { tile(h % 2 ? '#f6e7ea' : '#f1dfe3'); for (let t = 0; t < 16; t++) { px1(x * T + 8, y * T + t, 0, '#ead1d6'); px1(x * T + t, y * T + 8, 0, '#ead1d6'); px1(x * T, y * T + t, 0, '#e2c6cc'); px1(x * T + t, y * T, 0, '#e2c6cc'); } }
-    else if (z === 'wc') { tile('#e6edf2'); for (let t = 0; t < 16; t++) { px1(x * T + 8, y * T + t, 0, '#d0dae1'); px1(x * T + t, y * T + 8, 0, '#d0dae1'); px1(x * T, y * T + t, 0, '#c6d1d9'); px1(x * T + t, y * T, 0, '#c6d1d9'); } }
     else { tile('#585b62'); for (let k = 0; k < 10; k++) { const a = H('cp' + x + y + k); px1(x * T + a % 16, y * T + (a >>> 5) % 16, 0, a % 3 ? '#4f5258' : '#66696f'); } }
   }
-  // 문 앞 발판
-  for (const X of [CEN0, LOU0]) poly(g, [P(X * T - 6, 2 * T + 2, 0), P(X * T + 6, 2 * T + 2, 0), P(X * T + 6, 3 * T - 2, 0), P(X * T - 6, 3 * T - 2, 0)], '#7a7d84');
-  // 창가 햇빛 (낮)
-  if (!night) { g.globalAlpha = 0.16; for (let y = 1; y < L.RD - 1; y += 3) poly(g, [P(0, y * T, 0), P(0, y * T + 26, 0), P(40, y * T + 26, 0), P(40, y * T, 0)], '#fff6d8'); g.globalAlpha = 1; }
+  if (!night) { g.globalAlpha = 0.14; for (let y = 1; y < L.RD - 1; y += 3) poly(g, [P(0, y * T, 0), P(0, y * T + 26, 0), P(40, y * T + 26, 0), P(40, y * T, 0)], '#fff6d8'); for (let x = 1; x < L.RW - 1; x += 3) poly(g, [P(x * T, 0, 0), P(x * T + 26, 0, 0), P(x * T + 26, 40, 0), P(x * T, 40, 0)], '#fff6d8'); g.globalAlpha = 1; }
   g.globalAlpha = 0.13; poly(g, [P(0, 0, 0), P(Wx, 0, 0), P(Wx, 5, 0), P(5, 5, 0), P(5, Wy, 0), P(0, Wy, 0)], '#2a2018'); g.globalAlpha = 1;
-  /* 뒤쪽 벽 (y=0) */
+  /* 뒤쪽 벽 두 면: 통창 */
   box(g, P, -4, -4, 0, Wx + 4, 4, WALLH, '#ecebe6', { top: '#fbfaf6', right: '#d7d5cf', left: '#ecebe6' });
   box(g, P, -4, -4, 0, 4, Wy + 4, WALLH, '#ecebe6', { top: '#fbfaf6', right: '#e4e2dc', left: '#d7d5cf' });
-  const wallY0 = (x0, x1, z0, z1, col) => poly(g, [P(x0, 0, z0), P(x1, 0, z0), P(x1, 0, z1), P(x0, 0, z1)], col);
-  const wallX0 = (y0, y1, z0, z1, col) => poly(g, [P(0, y0, z0), P(0, y1, z0), P(0, y1, z1), P(0, y0, z1)], col);
-  // 사무실 뒤쪽: 노출 콘크리트 + 클립보드
-  wallY0(0, CEN0 * T, 0, WALLH, '#aaa59d');
-  for (let k = 0; k < 260; k++) { const a = H('cc' + k); px1(a % (CEN0 * T), 0, 2 + (a >>> 7) % (WALLH - 4), a % 3 ? '#9e9990' : '#b6b1a9'); }
-  for (let x = 6; x < CEN0 * T; x += 12) for (const z of [14, 30, 46]) px1(x, 0, z, '#6f6b65');
-  for (let x = 0; x < CEN0 * T; x += 24) poly(g, [P(x, 0, 0), P(x + 0.6, 0, 0), P(x + 0.6, 0, WALLH), P(x, 0, WALLH)], '#9a958d');
-  const CB = ['#f7f7f4', '#26272b', '#c79a5c', '#f7f7f4', '#26272b'];
-  for (let r = 0; r < 3; r++) for (let cx = 0; cx < 16; cx++) { const x = 30 + cx * 6.5 + (r % 2) * 0; if (x > CEN0 * T - 8) continue; const z = 46 - r * 10; wallY0(x, x + 5, z - 8, z, CB[(cx + r * 2) % 5]); wallY0(x + 1.5, x + 3.5, z, z + 1, '#55565c'); }
-  wallY0(0, CEN0 * T, 0, 4, '#8f8a82');
-  // 엘리베이터 복도: 엘리베이터 2대 + 로고
-  wallY0(CEN0 * T, LOU0 * T, 0, WALLH, '#f2f1ed'); wallY0(CEN0 * T, LOU0 * T, 0, 4, '#c9c6bf');
-  for (const ex of [11.5, 15.5]) {
-    const a = ex * T - 12, b = ex * T + 12;
-    wallY0(a - 3, b + 3, 0, 42, '#7d838b'); wallY0(a, b, 0, 38, '#c5cad1'); wallY0(ex * T - 0.4, ex * T + 0.4, 0, 38, '#8a9098');
-    for (let z = 4; z < 36; z += 5) { wallY0(a + 2, a + 3, z, z + 1, '#d9dde2'); wallY0(b - 3, b - 2, z, z + 1, '#d9dde2'); }
-    wallY0(ex * T - 5, ex * T + 5, 45, 50, '#1b1c22'); px1(ex * T - 2, 0, 48, '#ff5a4a'); px1(ex * T - 1, 0, 47, '#ff5a4a'); px1(ex * T, 0, 48, '#ff5a4a'); px1(ex * T + 2, 0, 47, '#ff5a4a'); px1(ex * T + 3, 0, 47, '#ff5a4a');
-    wallY0(b + 6, b + 9, 18, 24, '#9aa0a8'); px1(b + 7, 0, 22, night ? '#fff2a8' : '#ffffff'); px1(b + 7, 0, 20, '#ffffff');
+  const wY = (x0, x1, z0, z1, col) => poly(g, [P(x0, 0, z0), P(x1, 0, z0), P(x1, 0, z1), P(x0, 0, z1)], col);
+  const wX = (y0, y1, z0, z1, col) => poly(g, [P(0, y0, z0), P(0, y1, z0), P(0, y1, z1), P(0, y0, z1)], col);
+  const glassC = night ? '#1f2c4a' : '#bfe3f7';
+  for (const [n, W, f] of [[L.RW, wY, (a) => [a, 0]], [L.RD, wX, (a) => [0, a]]]) {
+    W(0, n * T, 0, WALLH, '#e9e8e3');
+    for (let i = 0; i < n; i++) {
+      const a = i * T + 1, b = i * T + 15;
+      if (i % 8 === 0 && i > 0) { W(i * T - 3, i * T + 3, 0, WALLH, '#3a3b40'); continue; }   // 기둥
+      W(a, b, 8, WALLH - 4, glassC);
+      if (night) { for (let k = 0; k < 4; k++) { const v = H('nw' + n + i + k); const [qx, qy] = f(a + v % 14); px1(qx, qy, 10 + (v >>> 4) % 40, '#ffd982'); } }
+      else { for (let t = 0; t < 10; t++) { const [qx, qy] = f(a + 2 + t); px1(qx, qy, 18 + t * 2, '#e6f5ff'); } }
+      W(a, b, 38, 39, '#f6f6f3');
+    }
+    W(0, n * T, 4, 8, '#f6f6f3');
   }
-  { const x0 = 12.9 * T, w = 2.3 * T; wallY0(x0, x0 + w, 31, 47, '#1f2026'); const txt = 'NIED LAB'; let cx = x0 + 3; for (const ch of txt) { const f = FONT[ch] || FONT[' ']; for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++) if (f[r][k] === '1') wallY0(cx + k, cx + k + 1, 41.5 - r * 2, 43.5 - r * 2, '#ffffff'); cx += 4; } }
-  // 휴게실 뒤쪽 벽
-  wallY0(LOU0 * T, Wx, 0, WALLH, '#efeeea'); wallY0(LOU0 * T, Wx, 0, 4, '#c9c6bf');
-  // 사무실 창가 (x=0 벽): 통창
-  wallX0(0, Wy, 0, WALLH, '#e9e8e3');
-  for (let y = 0; y < L.RD; y++) {
-    const a = y * T + 1, b = y * T + 15;
-    wallX0(a, b, 8, WALLH - 4, night ? '#1f2c4a' : '#bfe3f7');
-    if (night) { for (let k = 0; k < 4; k++) { const v = H('nw' + y + k); px1(0, a + v % 14, 10 + (v >>> 4) % 40, '#ffd982'); } }
-    else { for (let t = 0; t < 10; t++) px1(0, a + 2 + t, 18 + t * 2, '#e6f5ff'); }
-    wallX0(a, b, 38, 39, '#f6f6f3');
-  }
-  wallX0(0, Wy, 4, 8, '#f6f6f3');
-  // 시계
-  { const [cx2, cy2] = P(LOU0 * T + 10, 0, 48); ell(g, cx2, cy2, 5, 5, '#3a3d4c'); ell(g, cx2, cy2, 4, 4, '#fffdf6'); const d = new Date(), hr = (d.getHours() % 12 + d.getMinutes() / 60) / 12 * Math.PI * 2, mn = d.getMinutes() / 60 * Math.PI * 2;
-    g.fillStyle = '#2a1f2e'; for (let t = 0; t <= 2; t++) g.fillRect(Math.round(cx2 + Math.sin(hr) * t), Math.round(cy2 - Math.cos(hr) * t), 1, 1); g.fillStyle = '#e2504a'; for (let t = 0; t <= 3; t++) g.fillRect(Math.round(cx2 + Math.sin(mn) * t), Math.round(cy2 - Math.cos(mn) * t), 1, 1); }
   return c;
 }
 
@@ -775,13 +857,13 @@ function drawScene(t) {
   const deskHit = [];
   for (const o of L.objs) {
     if (o.desk) {
-      const d = o.desk, c = d.id ? cfgOf(d.id) : { desk: [] }, on = !!d.id && (d.npc || online.has(d.id)), s = d.ceo ? execDeskSprite(on) : cubicleSprite(d.flip, on, c.desk || [], night, d.endR);
+      const d = o.desk, c = d.id ? cfgOf(d.id) : { desk: [] }, on = !!d.id && (!d.app || online.has(d.id)), s = d.kind === 'exec' ? execDeskSprite(on) : cubicle1Sprite(d.flip, on, c.desk || [], night);
       list.push({ d: o.d, f: () => blit(s, o.wx, o.wy) });
-      if (d.id && !d.npc) deskHit.push({ id: d.id, P: P(d.tx * T + 16, d.ty * T + 8, 14) });
+      if (d.id) deskHit.push({ id: d.id, name: d.name, app: d.app, P: P(d.tx * T + (d.w === 2 ? 16 : 8), d.ty * T + 8, 14) });
     } else { const s = o.s(); list.push({ d: o.d, f: () => blit(s, o.wx, o.wy) }); }
   }
   const people = [];
-  for (const d of L.desks) if (online.has(d.id)) { const p = posAt(d.id, t, L); if (p) people.push(Object.assign({ id: d.id }, p)); }
+  for (const d of L.desks) { const on = d.app && online.has(d.id); if (d.floater && !on) continue; const p = posAt(d.id, t, L); if (p) people.push(Object.assign({ id: d.id, name: d.name, app: d.app, online: on }, p)); }
   const extras = [];
   for (const d of L.npcs) { const p = posAt(d.id, t, L); if (p) extras.push(Object.assign({ id: d.id, npc: true }, p)); }
   const minisP = [];
@@ -807,7 +889,7 @@ function frame() {
   requestAnimationFrame(frame);
   if (!S || !layout || document.hidden) return;
   const t = nowMs();
-  const { sz, people, deskHit, minisP } = drawScene(t);
+  const { sz, P: P2, people, deskHit, minisP } = drawScene(t);
   const stage = $('#stage'), sw = stage.clientWidth, sh = stage.clientHeight, dpr = window.devicePixelRatio || 1;
   const fit = Math.min(sw / sz.W, sh / sz.H);
   let sc = fit >= 2 ? Math.floor(fit) : fit;
@@ -822,23 +904,30 @@ function frame() {
   const toScr = (x, y) => [ox + x * sc, oy + y * sc];
   // 클릭 판정
   const nh = [];
-  for (const p of people) { const [sx, sy] = toScr(p.scr[0], p.scr[1]); nh.push({ kind: 'char', id: p.id, x: sx - 9 * sc, y: sy - 30 * sc, w: 18 * sc, h: 32 * sc }); p.sx = sx; p.sy = sy; }
-  for (const d of deskHit) { const [sx, sy] = toScr(d.P[0], d.P[1]); nh.push({ kind: 'desk', id: d.id, x: sx - 16 * sc, y: sy - 18 * sc, w: 32 * sc, h: 28 * sc, cx: sx, cy: sy }); }
+  for (const p of people) { const [sx, sy] = toScr(p.scr[0], p.scr[1]); nh.push({ kind: 'char', id: p.id, emote: p.online, x: sx - 9 * sc, y: sy - 30 * sc, w: 18 * sc, h: 32 * sc }); p.sx = sx; p.sy = sy; }
+  for (const d of deskHit) { const [sx, sy] = toScr(d.P[0], d.P[1]); nh.push({ kind: 'desk', id: d.id, name: d.name, x: sx - 12 * sc, y: sy - 18 * sc, w: 24 * sc, h: 28 * sc, cx: sx, cy: sy }); }
   hits = nh;
   // 이름표
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const fs = Math.round(Math.max(10, Math.min(13, 8 + sc * 1.6)));
   const pill = (x, y, txt, bg, fg, f) => { ctx.font = f; const w = ctx.measureText(txt).width + 10, h = fs + 6; ctx.fillStyle = bg; rr(x - w / 2, y - h / 2, w, h, h / 2); ctx.fill(); ctx.fillStyle = fg; ctx.fillText(txt, x, y + 0.5); };
+  // 팀·방 이름
+  if (showLabels) for (const lb of (layout.labels || [])) { const [lx, ly] = P2(lb.x, lb.y, lb.z); const [sx, sy] = toScr(lx, ly); if (lb.kind === 'team') pill(sx, sy, lb.t, 'rgba(240,196,204,.95)', '#5a2a33', `700 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`); else if (sc >= 1.1) pill(sx, sy, lb.t, 'rgba(255,255,255,.7)', '#4a4d5c', `600 ${fs - 2}px Pretendard, 'Malgun Gothic', sans-serif`); }
   if (showLabels) for (const p of people) {
+    const isMe = S.me && p.id === S.me.id, hov = hover && hover.id === p.id;
+    if (!(p.online || isMe || hov || sc >= 1.6)) continue;   // 멀리서 볼 땐 접속한 사람 이름만
     const lift = (p.pose === 'sit' ? 4 : 0) + (p.pose === 'sofa' ? 5 : 0);
-    const nm = nameOf(p.id).split(' ')[0];
+    const nm = (p.app ? nameOf(p.id).split(' ')[0] : '') || p.name || '';
     const y = p.sy - (33 + lift) * sc - fs / 2;
-    pill(p.sx, y, nm, S.me && p.id === S.me.id ? 'rgba(91,108,255,.92)' : 'rgba(25,22,35,.72)', '#fff', `600 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`);
+    if (isMe) pill(p.sx, y, nm, 'rgba(91,108,255,.92)', '#fff', `600 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`);
+    else if (p.online) pill(p.sx, y, '● ' + nm, 'rgba(25,22,35,.78)', '#fff', `600 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`);
+    else pill(p.sx, y, nm, 'rgba(255,255,255,.78)', '#3a3d4c', `600 ${fs - 1}px Pretendard, 'Malgun Gothic', sans-serif`);
+    if (!p.online) continue;
     const lv = S.live && S.live[p.id]; const c2 = cfgOf(p.id);
     if (lv && lv.proj && !c2.hideProj) { const pj = lv.proj.length > 12 ? lv.proj.slice(0, 11) + '…' : lv.proj; pill(p.sx, y + fs + 7, '📁 ' + pj, 'rgba(255,255,255,.88)', '#3b4a8f', `${fs - 2}px Pretendard, 'Malgun Gothic', sans-serif`); }
   }
   if (showLabels) for (const p of minisP) { if (!p.label) continue; const [sx, sy] = toScr(p.scr[0], p.scr[1]); const lift = (p.pose === 'sit' ? 4 : 0) + (p.pose === 'sofa' ? 5 : 0); pill(sx, sy - (33 + lift) * sc - fs / 2, p.label, 'rgba(255,255,255,.85)', '#4a4560', `600 ${fs - 1}px Pretendard, 'Malgun Gothic', sans-serif`); }
-  if (hover && hover.kind === 'desk') { const h = hits.find(x => x.kind === 'desk' && x.id === hover.id); if (h) { const on = (S.online || []).includes(h.id); pill(h.cx, h.cy + 14 * sc, (on ? '● ' : '○ ') + nameOf(h.id) + (S.me && h.id === S.me.id ? ' (내 자리 · 눌러서 꾸미기)' : ''), 'rgba(25,22,35,.85)', on ? '#8dffb0' : '#c9cbe0', `600 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`); } }
+  if (hover && hover.kind === 'desk') { const h = hits.find(x => x.kind === 'desk' && x.id === hover.id); if (h) { const on = (S.online || []).includes(h.id); pill(h.cx, h.cy + 14 * sc, (on ? '● ' : '') + (h.name || nameOf(h.id)) + '의 자리' + (S.me && h.id === S.me.id ? ' (눌러서 꾸미기)' : ''), 'rgba(25,22,35,.85)', on ? '#8dffb0' : '#e8e8f0', `600 ${fs}px Pretendard, 'Malgun Gothic', sans-serif`); } }
   // 말풍선
   const sn = nowMs();
   for (const id of Object.keys(bubbles)) {
@@ -913,7 +1002,7 @@ cv.addEventListener('click', (ev) => {
   const r = $('#stage').getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
   const hit = hitAt(x, y);
   const ch = hit.find(h => h.kind === 'char'), dk = hit.find(h => h.kind === 'desk');
-  if (ch && S.me) { showMenu(x, y, ch.id); return; }
+  if (ch && S.me && ch.emote) { showMenu(x, y, ch.id); return; }
   if (dk && S.me && dk.id === S.me.id) { openCust(); return; }
   hideMenu();
 });
